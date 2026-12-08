@@ -2,7 +2,7 @@ import { Inter } from "next/font/google";
 import { getPublicTheme, themeTokensToCssText } from "@/lib/public/theme";
 import { getPublicConsultationForm } from "@/lib/public/consultation-form";
 import { ConsultationFormConfigProvider } from "@/components/public/home/ConsultationFormConfigContext";
-
+export const dynamic = "force-dynamic";
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
