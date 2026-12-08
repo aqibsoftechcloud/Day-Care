@@ -36,9 +36,19 @@ fi
 
 mkdir -p "$RELEASES"
 
-aws s3 cp \
-  "s3://$BUCKET/daycare/$BUILD_NUMBER/daycare.tar.gz" \
-  "$ARTIFACT" --region "$REGION"
+if [[ ! -s "$ARTIFACT" ]]; then
+  echo "Downloading deployment artifact from S3..."
+  aws s3 cp \
+    "s3://$BUCKET/daycare/$BUILD_NUMBER/daycare.tar.gz" \
+    "$ARTIFACT" --region "$REGION"
+else
+  echo "Using artifact already downloaded by Jenkins SSM wrapper."
+fi
+
+[[ -s "$ARTIFACT" ]] || {
+  echo "ERROR: Deployment artifact is missing or empty."
+  exit 1
+}
 
 # Reject secrets, SQL dumps and private keys in the artifact.
 if tar -tzf "$ARTIFACT" | grep -Ei '(^|/)(\.env[^/]*|[^/]*\.sql|[^/]*\.backup|[^/]*\.pem|[^/]*\.key|[^/]*\.p12|[^/]*\.pfx)$'; then
