@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -5,17 +6,22 @@ pipeline {
         nodejs 'NodeJS-22'
     }
 
+    parameters {
+        booleanParam(
+            name: 'DEPLOY_TO_PRODUCTION',
+            defaultValue: false,
+            description: 'Deploy to production only after build and artifact validation.'
+        )
+    }
+
     environment {
         AWS_REGION = 'ap-south-1'
-
-        // Private Jenkins deployment artifact bucket
         ARTIFACT_BUCKET = 'daycare-jenkins-artifacts-773475891350'
+        PRODUCTION_INSTANCE_ID = 'i-0c1bfcdf425203321'
 
-        // Day-Care media bucket and CloudFront
         S3_BUCKET_NAME = 'daycare-media-773475891350'
         S3_PUBLIC_BASE_URL = 'https://db9xptc6yy4zm.cloudfront.net'
 
-        // Force Jenkins to use its EC2 IAM role
         AWS_SHARED_CREDENTIALS_FILE = '/dev/null'
 
         // Build-only placeholders. Never use production secrets here.
@@ -41,7 +47,6 @@ pipeline {
     }
 
     stages {
-
         stage('Checkout') {
             steps {
                 checkout scm
@@ -51,10 +56,7 @@ pipeline {
 
         stage('Check Node.js') {
             steps {
-                sh '''
-                    node --version
-                    npm --version
-                '''
+                sh 'node --version && npm --version'
             }
         }
 
@@ -81,9 +83,7 @@ pipeline {
                 sh '''
                     set -eu
 
-                    # Create archive outside the source workspace
                     mkdir -p "${WORKSPACE}@tmp"
-
                     ARCHIVE="${WORKSPACE}@tmp/daycare-${BUILD_NUMBER}.tar.gz"
 
                     tar -czf "$ARCHIVE" \
@@ -104,21 +104,18 @@ pipeline {
                       --exclude='*.pfx' \
                       .
 
-                    # Move completed archive into workspace
                     mv "$ARCHIVE" "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz"
 
-                    echo "Artifact created:"
                     ls -lh "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz"
 
-                    # Check for sensitive files
-                    echo "Checking archive contents..."
-
-                    if tar -tzf "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz" \
-                      | grep -Ei '(^|/)([.]env[^/]*|[^/]*[.]sql|[^/]*[.]backup|[^/]*[.]pem|[^/]*[.]key|[^/]*[.]p12|[^/]*[.]pfx)$'; then
-
-                        echo "ERROR: Sensitive file detected in artifact."
+                    if tar -tzf "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz" |
+                      grep -Ei '(^|/)([.]env[^/]*|[^/]*[.]sql|[^/]*[.]backup|[^/]*[.]pem|[^/]*[.]key|[^/]*[.]p12|[^/]*[.]pfx)$'; then
+                        echo "ERROR: Sensitive file detected."
                         exit 1
                     fi
+
+                    tar -tzf "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz" |
+                      grep -E '(^|/)scripts/deploy-production[.]sh$'
 
                     echo "Artifact security check passed."
                 '''
@@ -129,9 +126,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-
-                    aws sts get-caller-identity \
-                      --region "$AWS_REGION"
+                    aws sts get-caller-identity --region "$AWS_REGION"
                 '''
             }
         }
@@ -150,18 +145,120 @@ pipeline {
                 '''
             }
         }
+
+        stage('Deploy to Production via SSM') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_PRODUCTION
+                }
+            }
+
+            steps {
+                script {
+                    def commands = [
+                        'set -Eeuo pipefail',
+                        "ARTIFACT=/tmp/daycare-${env.BUILD_NUMBER}.tar.gz",
+                        "TMP=/tmp/daycare-deploy-${env.BUILD_NUMBER}",
+                        "aws s3 cp s3://${env.ARTIFACT_BUCKET}/daycare/${env.BUILD_NUMBER}/daycare.tar.gz \"$ARTIFACT\" --region ${env.AWS_REGION}",
+                        'rm -rf "$TMP"',
+                        'mkdir -p "$TMP"',
+                        'tar -xzf "$ARTIFACT" -C "$TMP"',
+                        "test -f \"$TMP/scripts/deploy-production.sh\"",
+                        "bash \"$TMP/scripts/deploy-production.sh\" ${env.BUILD_NUMBER}",
+                        'rm -rf "$TMP"',
+                        'rm -f "$ARTIFACT"'
+                    ]
+
+                    writeFile(
+                        file: 'ssm-parameters.json',
+                        text: groovy.json.JsonOutput.toJson([
+                            commands: commands
+                        ])
+                    )
+
+                    def commandId = sh(
+                        script: '''
+                            set -eu
+                            aws ssm send-command \
+                              --region "$AWS_REGION" \
+                              --instance-ids "$PRODUCTION_INSTANCE_ID" \
+                              --document-name AWS-RunShellScript \
+                              --parameters file://ssm-parameters.json \
+                              --timeout-seconds 3600 \
+                              --comment "Day-Care production deployment build ${BUILD_NUMBER}" \
+                              --query 'Command.CommandId' \
+                              --output text
+                        ''',
+                        returnStdout: true
+                    ).trim()
+
+                    echo "SSM deployment command: ${commandId}"
+
+                    def status = 'Pending'
+
+                    timeout(time: 65, unit: 'MINUTES') {
+                        while (!(status in [
+                            'Success',
+                            'Failed',
+                            'TimedOut',
+                            'Cancelled',
+                            'DeliveryTimedOut',
+                            'ExecutionTimedOut',
+                            'Undeliverable',
+                            'Terminated'
+                        ])) {
+                            sleep(time: 10, unit: 'SECONDS')
+
+                            status = sh(
+                                script: """
+                                    aws ssm get-command-invocation \
+                                      --region '${env.AWS_REGION}' \
+                                      --command-id '${commandId}' \
+                                      --instance-id '${env.PRODUCTION_INSTANCE_ID}' \
+                                      --query 'Status' \
+                                      --output text 2>/dev/null || echo Pending
+                                """,
+                                returnStdout: true
+                            ).trim()
+
+                            echo "Production deployment status: ${status}"
+                        }
+                    }
+
+                    if (status != 'Success') {
+                        sh """
+                            aws ssm get-command-invocation \
+                              --region '${env.AWS_REGION}' \
+                              --command-id '${commandId}' \
+                              --instance-id '${env.PRODUCTION_INSTANCE_ID}' \
+                              --query '{Status:Status,Details:StatusDetails,Output:StandardOutputContent,Error:StandardErrorContent}' \
+                              --output json || true
+                        """
+                        error("Production deployment failed: ${status}")
+                    }
+
+                    echo "Production deployment completed successfully."
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Day-Care CI build completed successfully.'
+            echo 'Day-Care CI pipeline completed successfully.'
             echo 'Artifact uploaded to private S3.'
-            echo 'Production application was NOT modified.'
+
+            script {
+                if (params.DEPLOY_TO_PRODUCTION) {
+                    echo 'Production deployment completed.'
+                } else {
+                    echo 'Production was NOT modified. Deployment parameter was false.'
+                }
+            }
         }
 
         failure {
-            echo 'Pipeline failed.'
-            echo 'Production application remains unchanged.'
+            echo 'Pipeline failed. Check the failed stage and logs.'
         }
 
         always {
@@ -172,4 +269,3 @@ pipeline {
         }
     }
 }
-
