@@ -132,8 +132,26 @@ export type SpecializedCareItem = {
  * the card falls back to its decorative icon rather than passing an
  * untrusted external URL to `next/image`.
  */
+
 export function toLocalImageUrl(value: string | null): string | null {
-  return value && value.startsWith("/") ? value : null;
+  const trimmed = value?.trim();
+
+  if (!trimmed) return null;
+
+  const base = "https://db9xptc6yy4zm.cloudfront.net";
+
+  if (trimmed.startsWith("/uploads/")) {
+    return `${base}${trimmed}`;
+  }
+
+  if (
+    trimmed.startsWith(`${base}/`) &&
+    !trimmed.includes("..")
+  ) {
+    return trimmed;
+  }
+
+  return null;
 }
 
 /**
@@ -225,7 +243,7 @@ export async function getHomepageSpecializedCare(cityId: number | null): Promise
       id: speciality.id,
       name: speciality.speciality_title?.trim() || speciality.speciality_name,
       href: getSpecialityUrl(speciality.city.seo_url, speciality.seo_url),
-      imageUrl: toLocalImageUrl(speciality.card_icon),
+      imageUrl: toLocalImageUrl(speciality.speciality_logo) ?? toLocalImageUrl(speciality.card_icon),
     }));
 
   const treatments = treatmentRows.slice(0, SPECIALIZED_CARE_GRID_LIMIT).map((treatment) => ({

@@ -55,6 +55,13 @@ const nextConfig: NextConfig = {
     dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+remotePatterns: [
+  {
+    protocol: "https",
+    hostname: "db9xptc6yy4zm.cloudfront.net",
+    pathname: "/**",
+  },
+],
   },
   async redirects() {
     return [
@@ -83,5 +90,4 @@ const nextConfig: NextConfig = {
     ];
   },
 };
-
 export default nextConfig;

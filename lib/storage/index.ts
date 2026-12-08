@@ -1,11 +1,10 @@
 import { LocalStorageProvider } from "./local-storage-provider";
+import { S3StorageProvider } from "./s3-storage-provider";
 import type { StorageProvider } from "./types";
 
 export type { StorageProvider, UploadInput } from "./types";
 
-/**
- * The single seam for swapping storage backends. To migrate to MinIO,
- * implement `MinioStorageProvider` (satisfying the same `StorageProvider`
- * interface) and change only this line — no controller/service changes.
- */
-export const storageProvider: StorageProvider = new LocalStorageProvider();
+export const storageProvider: StorageProvider =
+  process.env.S3_BUCKET_NAME && process.env.S3_PUBLIC_BASE_URL
+    ? new S3StorageProvider()
+    : new LocalStorageProvider();
