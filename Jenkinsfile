@@ -11,14 +11,14 @@ pipeline {
         // Private Jenkins deployment artifact bucket
         ARTIFACT_BUCKET = 'daycare-jenkins-artifacts-773475891350'
 
-        // Day-Care media and image bucket
+        // Day-Care media bucket and CloudFront
         S3_BUCKET_NAME = 'daycare-media-773475891350'
         S3_PUBLIC_BASE_URL = 'https://db9xptc6yy4zm.cloudfront.net'
 
-        // Use Jenkins EC2 IAM role, not shared AWS credentials
+        // Force Jenkins to use its EC2 IAM role
         AWS_SHARED_CREDENTIALS_FILE = '/dev/null'
 
-        // Temporary build-only values, NOT production credentials
+        // Build-only placeholders. Never use production secrets here.
         DB_HOST = '127.0.0.1'
         DB_PORT = '3306'
         DB_USER = 'build'
@@ -81,20 +81,57 @@ pipeline {
                 sh '''
                     set -eu
 
-                    tar -czf daycare-${BUILD_NUMBER}.tar.gz \
+                    # Create archive outside the source workspace
+                    mkdir -p "${WORKSPACE}@tmp"
+
+                    ARCHIVE="${WORKSPACE}@tmp/daycare-${BUILD_NUMBER}.tar.gz"
+
+                    tar -czf "$ARCHIVE" \
+                      -C "$WORKSPACE" \
                       --exclude='./.git' \
                       --exclude='./node_modules' \
                       --exclude='./.env*' \
+                      --exclude='./.npmrc' \
+                      --exclude='./.aws' \
                       --exclude='./public/uploads' \
                       --exclude='./.next/cache' \
+                      --exclude='./coverage' \
                       --exclude='*.sql' \
                       --exclude='*.backup' \
                       --exclude='*.pem' \
-                      --exclude='./coverage' \
+                      --exclude='*.key' \
+                      --exclude='*.p12' \
+                      --exclude='*.pfx' \
                       .
 
-                    echo "Artifact contents:"
-                    tar -tzf daycare-${BUILD_NUMBER}.tar.gz | head -40
+                    # Move completed archive into workspace
+                    mv "$ARCHIVE" "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz"
+
+                    echo "Artifact created:"
+                    ls -lh "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz"
+
+                    # Check for sensitive files
+                    echo "Checking archive contents..."
+
+                    if tar -tzf "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz" \
+                      | grep -Ei '(^|/)([.]env[^/]*|[^/]*[.]sql|[^/]*[.]backup|[^/]*[.]pem|[^/]*[.]key|[^/]*[.]p12|[^/]*[.]pfx)$'; then
+
+                        echo "ERROR: Sensitive file detected in artifact."
+                        exit 1
+                    fi
+
+                    echo "Artifact security check passed."
+                '''
+            }
+        }
+
+        stage('Verify AWS Identity') {
+            steps {
+                sh '''
+                    set -eu
+
+                    aws sts get-caller-identity \
+                      --region "$AWS_REGION"
                 '''
             }
         }
@@ -104,9 +141,12 @@ pipeline {
                 sh '''
                     set -eu
 
-                    aws s3 cp daycare-${BUILD_NUMBER}.tar.gz \
-                      s3://${ARTIFACT_BUCKET}/daycare/${BUILD_NUMBER}/daycare.tar.gz \
-                      --region ${AWS_REGION}
+                    aws s3 cp \
+                      "daycare-${BUILD_NUMBER}.tar.gz" \
+                      "s3://${ARTIFACT_BUCKET}/daycare/${BUILD_NUMBER}/daycare.tar.gz" \
+                      --region "$AWS_REGION"
+
+                    echo "Artifact uploaded successfully."
                 '''
             }
         }
@@ -114,13 +154,14 @@ pipeline {
 
     post {
         success {
-            echo 'Day-Care build successful.'
-            echo 'Deployment artifact uploaded to private S3.'
-            echo 'Production application was not modified.'
+            echo 'Day-Care CI build completed successfully.'
+            echo 'Artifact uploaded to private S3.'
+            echo 'Production application was NOT modified.'
         }
 
         failure {
-            echo 'Pipeline failed. Production application remains unchanged.'
+            echo 'Pipeline failed.'
+            echo 'Production application remains unchanged.'
         }
 
         always {
@@ -131,3 +172,4 @@ pipeline {
         }
     }
 }
+
