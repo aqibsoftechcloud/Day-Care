@@ -2,149 +2,113 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Usage: deploy-production.sh BUILD_NUMBER
 BUILD_NUMBER="${1:?Usage: deploy-production.sh BUILD_NUMBER}"
-
-if ! [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
-    echo "ERROR: Invalid build number"
-    exit 1
-fi
+[[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || { echo "Invalid build number"; exit 1; }
 
 REGION="ap-south-1"
 BUCKET="daycare-jenkins-artifacts-773475891350"
 BASE="/home/ssm-user"
 RELEASES="$BASE/releases"
 RELEASE="$RELEASES/daycare-$BUILD_NUMBER"
+STAGING=""
 SHARED_UPLOADS="$BASE/shared/uploads"
 PROD_ENV="$BASE/Day-Care/.env"
-APACHE_CONFIG="/etc/apache2/sites-enabled/daycare.conf"
+APACHE="/etc/apache2/sites-enabled/daycare.conf"
 BACKUP="/etc/apache2/daycare.conf.before-build-$BUILD_NUMBER"
-
-# Build 4 -> port 3002, preserving build 3 on 3001.
 PORT=$((2998 + BUILD_NUMBER))
-APP_NAME="daycare-release-$BUILD_NUMBER"
+APP="daycare-release-$BUILD_NUMBER"
 ARTIFACT="/tmp/daycare-$BUILD_NUMBER.tar.gz"
 
-echo "Starting deployment of build $BUILD_NUMBER"
+cleanup() {
+  [[ -z "$STAGING" ]] || rm -rf -- "$STAGING"
+  rm -f "$ARTIFACT"
+}
+trap cleanup EXIT
 
-# Safety checks
-if [[ -e "$RELEASE" ]]; then
-    echo "ERROR: Release already exists: $RELEASE"
-    exit 1
-fi
-
-if [[ ! -f "$PROD_ENV" ]]; then
-    echo "ERROR: Production .env missing"
-    exit 1
-fi
-
-if [[ ! -d "$SHARED_UPLOADS" ]]; then
-    echo "ERROR: Shared uploads directory missing"
-    exit 1
-fi
+[[ ! -e "$RELEASE" ]] || { echo "Release already exists"; exit 1; }
+[[ -f "$PROD_ENV" && -d "$SHARED_UPLOADS" && -f "$APACHE" ]] || {
+  echo "Required production files missing"; exit 1;
+}
 
 if ss -ltn | awk '{print $4}' | grep -Eq "[:.]$PORT$"; then
-    echo "ERROR: Port $PORT is already in use"
-    exit 1
+  echo "Port $PORT is already in use"; exit 1
 fi
 
-# Download release artifact
-mkdir -p "$RELEASE"
+mkdir -p "$RELEASES"
+
 aws s3 cp \
-    "s3://$BUCKET/daycare/$BUILD_NUMBER/daycare.tar.gz" \
-    "$ARTIFACT" \
-    --region "$REGION"
+  "s3://$BUCKET/daycare/$BUILD_NUMBER/daycare.tar.gz" \
+  "$ARTIFACT" --region "$REGION"
 
-# Extract application
-tar -xzf "$ARTIFACT" -C "$RELEASE"
-rm -f "$ARTIFACT"
+# Reject secrets, SQL dumps and private keys in the artifact.
+if tar -tzf "$ARTIFACT" | grep -Ei '(^|/)(\.env[^/]*|[^/]*\.sql|[^/]*\.backup|[^/]*\.pem|[^/]*\.key|[^/]*\.p12|[^/]*\.pfx)$'; then
+  echo "Unsafe file detected in artifact"; exit 1
+fi
 
-# Preserve production environment
-cp "$PROD_ENV" "$RELEASE/.env"
-chmod 600 "$RELEASE/.env"
+STAGING="$(mktemp -d "$RELEASES/.staging-$BUILD_NUMBER.XXXXXX")"
+tar --no-same-owner -xzf "$ARTIFACT" -C "$STAGING"
 
-# Preserve shared uploads
-mkdir -p "$RELEASE/public"
-ln -s "$SHARED_UPLOADS" "$RELEASE/public/uploads"
+cp "$PROD_ENV" "$STAGING/.env"
+chmod 600 "$STAGING/.env"
 
-chown -R ssm-user:ssm-user "$RELEASE"
+mkdir -p "$STAGING/public"
+rm -rf "$STAGING/public/uploads"
+ln -s "$SHARED_UPLOADS" "$STAGING/public/uploads"
 
-# Install production dependencies
-runuser -u ssm-user -- bash -c "
-    cd '$RELEASE'
-    npm ci --omit=dev --no-audit --no-fund
+chown -R ssm-user:ssm-user "$STAGING"
+
+sudo -u ssm-user -H bash -lc "
+  cd '$STAGING'
+  npm ci --omit=dev --no-audit --no-fund
 "
 
-# Start new release without touching current processes
-runuser -u ssm-user -- bash -c "
-    cd '$RELEASE'
-    pm2 start npm \
-      --name '$APP_NAME' \
-      -- start -- \
-      --hostname 127.0.0.1 \
-      --port '$PORT'
+mv "$STAGING" "$RELEASE"
+STAGING=""
+
+sudo -u ssm-user -H bash -lc "
+  cd '$RELEASE'
+  pm2 start npm --name '$APP' -- start -- --hostname 127.0.0.1 --port '$PORT'
 "
 
-# Test new application locally
 HEALTH_OK=0
-
 for attempt in $(seq 1 30); do
-    if curl -fsS --max-time 5 \
-        "http://127.0.0.1:$PORT/" >/dev/null; then
-        HEALTH_OK=1
-        break
-    fi
-    sleep 2
+  if curl -fsS --max-time 5 "http://127.0.0.1:$PORT/" >/dev/null &&
+     curl -fsS --max-time 5 "http://127.0.0.1:$PORT/hyderabad/treatments/piles-treatment" >/dev/null; then
+    HEALTH_OK=1
+    break
+  fi
+  sleep 2
 done
 
 if [[ "$HEALTH_OK" -ne 1 ]]; then
-    runuser -u ssm-user -- pm2 delete "$APP_NAME" || true
-    echo "ERROR: New release health check failed"
-    exit 1
+  sudo -u ssm-user -H pm2 delete "$APP" || true
+  echo "New release health check failed"; exit 1
 fi
 
-# Preserve existing Apache configuration
-if [[ ! -f "$BACKUP" ]]; then
-    cp -a "$APACHE_CONFIG" "$BACKUP"
-fi
+cp -a "$APACHE" "$BACKUP"
 
-# Switch both HTTP and HTTPS proxy targets
+# Change only the application ProxyPass targets.
 sed -E -i \
-    "s#127\\.0\\.0\\.1:[0-9]+#127.0.0.1:$PORT#g" \
-    "$APACHE_CONFIG"
+  '/^[[:space:]]*ProxyPass(Reverse)?[[:space:]]+\/[[:space:]]+http:\/\/127\.0\.0\.1:[0-9]+/ s#127\.0\.0\.1:[0-9]+#127.0.0.1:'"$PORT"'#' \
+  "$APACHE"
 
-# Validate Apache before reloading
-if ! apache2ctl configtest; then
-    cp -a "$BACKUP" "$APACHE_CONFIG"
-    runuser -u ssm-user -- pm2 delete "$APP_NAME" || true
-    exit 1
+if ! apache2ctl configtest || ! systemctl reload apache2; then
+  cp -a "$BACKUP" "$APACHE"
+  apache2ctl configtest && systemctl reload apache2 || true
+  sudo -u ssm-user -H pm2 delete "$APP" || true
+  echo "Apache switch failed; previous configuration restored"
+  exit 1
 fi
 
-if ! systemctl reload apache2; then
-    cp -a "$BACKUP" "$APACHE_CONFIG"
-    systemctl reload apache2 || true
-    runuser -u ssm-user -- pm2 delete "$APP_NAME" || true
-    exit 1
+if ! curl -kfsS --max-time 20 -H "Host: 15.252.182.87" https://127.0.0.1/ >/dev/null ||
+   ! curl -kfsS --max-time 20 -H "Host: 15.252.182.87" https://127.0.0.1/hyderabad/treatments/piles-treatment >/dev/null; then
+  cp -a "$BACKUP" "$APACHE"
+  apache2ctl configtest && systemctl reload apache2 || true
+  sudo -u ssm-user -H pm2 delete "$APP" || true
+  echo "HTTPS health check failed; previous configuration restored"
+  exit 1
 fi
 
-# Verify HTTPS through Apache
-if ! curl -kfsS --max-time 20 \
-    -H "Host: 15.252.182.87" \
-    https://127.0.0.1/ >/dev/null; then
+sudo -u ssm-user -H pm2 save
 
-    echo "ERROR: HTTPS health check failed"
-    cp -a "$BACKUP" "$APACHE_CONFIG"
-    apache2ctl configtest
-    systemctl reload apache2
-
-    runuser -u ssm-user -- pm2 delete "$APP_NAME" || true
-    exit 1
-fi
-
-# Persist PM2 process list
-runuser -u ssm-user -- pm2 save
-
-echo "SUCCESS: Build $BUILD_NUMBER deployed"
-echo "Application: $APP_NAME"
-echo "Port: $PORT"
-echo "Previous releases preserved"
+echo "SUCCESS: Build $BUILD_NUMBER deployed on port $PORT"
