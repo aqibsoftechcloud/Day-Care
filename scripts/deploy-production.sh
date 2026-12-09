@@ -163,6 +163,10 @@ sed -E -i \
   '/^[[:space:]]*ProxyPass(Reverse)?[[:space:]]+\/[[:space:]]+http:\/\/127\.0\.0\.1:[0-9]+/ s#127\.0\.0\.1:[0-9]+#127.0.0.1:'"$PORT"'#' \
   "$APACHE"
 
+# Mark configuration as changed before validation/reload.
+# Cleanup can now restore the previous configuration on failure.
+DEPLOYMENT_SWITCHED=1
+
 if ! apache2ctl configtest; then
   echo "Apache configuration test failed"
   exit 1
@@ -172,8 +176,6 @@ if ! systemctl reload apache2; then
   echo "Apache reload failed"
   exit 1
 fi
-
-DEPLOYMENT_SWITCHED=1
 
 echo "Checking production HTTPS endpoints..."
 
