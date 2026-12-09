@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -9,7 +10,7 @@ pipeline {
         booleanParam(
             name: 'DEPLOY_TO_PRODUCTION',
             defaultValue: false,
-            description: 'Deploy to production only after build and artifact validation.'
+            description: 'Enable only after successful CI validation and production pre-checks.'
         )
     }
 
@@ -35,7 +36,6 @@ pipeline {
         AI_CONFIG_ENCRYPTION_KEY = 'build-only-placeholder-encryption-key'
         USER_ID_ENCRYPTION_KEY = 'build-only-placeholder-user-key'
 
-        // Production Elastic IP
         NEXT_PUBLIC_SITE_URL = 'https://15.252.84.75'
         TRUSTED_PROXY_HOPS = '1'
     }
@@ -50,7 +50,11 @@ pipeline {
 
         stage('Checkout') {
             steps {
+                // Remove stale packages and old workspace contents.
+                deleteDir()
+
                 checkout scm
+
                 sh 'git rev-parse --short HEAD'
             }
         }
@@ -84,8 +88,11 @@ pipeline {
                 sh '''
                     set -eu
 
-                    mkdir -p "${WORKSPACE}@tmp"
-                    ARCHIVE="${WORKSPACE}@tmp/daycare-${BUILD_NUMBER}.tar.gz"
+                    ARCHIVE="$WORKSPACE@tmp/daycare-${BUILD_NUMBER}.tar.gz"
+
+                    mkdir -p "$WORKSPACE@tmp"
+
+                    rm -f "$ARCHIVE"
 
                     tar -czf "$ARCHIVE" \
                       -C "$WORKSPACE" \
@@ -97,6 +104,7 @@ pipeline {
                       --exclude='./public/uploads' \
                       --exclude='./.next/cache' \
                       --exclude='./coverage' \
+                      --exclude='./daycare-*.tar.gz' \
                       --exclude='*.sql' \
                       --exclude='*.backup' \
                       --exclude='*.pem' \
@@ -107,10 +115,12 @@ pipeline {
 
                     mv "$ARCHIVE" "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz"
 
+                    echo "Created deployment artifact:"
                     ls -lh "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz"
 
                     if tar -tzf "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz" |
                       grep -Ei '(^|/)([.]env[^/]*|[^/]*[.]sql|[^/]*[.]backup|[^/]*[.]pem|[^/]*[.]key|[^/]*[.]p12|[^/]*[.]pfx)$'; then
+
                         echo "ERROR: Sensitive file detected."
                         exit 1
                     fi
@@ -127,7 +137,9 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    aws sts get-caller-identity --region "$AWS_REGION"
+
+                    aws sts get-caller-identity \
+                      --region "$AWS_REGION"
                 '''
             }
         }
@@ -138,11 +150,26 @@ pipeline {
                     set -eu
 
                     aws s3 cp \
-                      "daycare-${BUILD_NUMBER}.tar.gz" \
+                      "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz" \
                       "s3://${ARTIFACT_BUCKET}/daycare/${BUILD_NUMBER}/daycare.tar.gz" \
                       --region "$AWS_REGION"
 
                     echo "Artifact uploaded successfully."
+                '''
+            }
+        }
+
+        stage('Verify S3 Artifact') {
+            steps {
+                sh '''
+                    set -eu
+
+                    aws s3api head-object \
+                      --bucket "$ARTIFACT_BUCKET" \
+                      --key "daycare/${BUILD_NUMBER}/daycare.tar.gz" \
+                      --region "$AWS_REGION"
+
+                    echo "S3 artifact verification passed."
                 '''
             }
         }
@@ -157,31 +184,35 @@ pipeline {
             steps {
                 script {
 
+                    def buildNumber = env.BUILD_NUMBER
+
                     def commands = [
                         'set -Eeuo pipefail',
 
-                        "ARTIFACT=/tmp/daycare-${env.BUILD_NUMBER}.tar.gz",
+                        "ARTIFACT=/tmp/daycare-${buildNumber}.tar.gz",
 
-                        "TMP=/tmp/daycare-deploy-${env.BUILD_NUMBER}",
+                        "TMP=/tmp/daycare-deploy-${buildNumber}",
 
-                        // Automatically clean temporary files on success or failure.
+                        // Cleanup temporary files on success or failure.
                         'trap \'rm -rf "$TMP"; rm -f "$ARTIFACT"\' EXIT',
 
-                        // Download artifact from private S3.
-                        "aws s3 cp s3://${env.ARTIFACT_BUCKET}/daycare/${env.BUILD_NUMBER}/daycare.tar.gz \"\\$ARTIFACT\" --region ${env.AWS_REGION}",
+                        // Download the exact build artifact from S3.
+                        "aws s3 cp s3://${env.ARTIFACT_BUCKET}/daycare/${buildNumber}/daycare.tar.gz \"\$ARTIFACT\" --region ${env.AWS_REGION}",
 
+                        // Prepare deployment directory.
                         'rm -rf "$TMP"',
-
                         'mkdir -p "$TMP"',
 
-                        // Extract deployment artifact.
+                        // Extract artifact.
                         'tar -xzf "$ARTIFACT" -C "$TMP"',
 
-                        // Verify deployment script exists.
-                        "test -f \"\\$TMP/scripts/deploy-production.sh\"",
+                        // Verify deployment script.
+                        "test -f \"\$TMP/scripts/deploy-production.sh\"",
 
-                        // Run production deployment script.
-                        "bash \"\\$TMP/scripts/deploy-production.sh\" ${env.BUILD_NUMBER}"
+                        // Execute deployment script.
+                        "bash \"\$TMP/scripts/deploy-production.sh\" ${buildNumber}",
+
+                        'echo "Deployment script completed successfully."'
                     ]
 
                     writeFile(
@@ -243,6 +274,7 @@ pipeline {
                         }
                     }
 
+                    // Retrieve complete SSM result on failure.
                     if (status != 'Success') {
 
                         sh """
@@ -257,7 +289,17 @@ pipeline {
                         error("Production deployment failed: ${status}")
                     }
 
-                    echo "Production deployment completed successfully."
+                    // Verify SSM execution result.
+                    sh """
+                        aws ssm get-command-invocation \
+                          --region '${env.AWS_REGION}' \
+                          --command-id '${commandId}' \
+                          --instance-id '${env.PRODUCTION_INSTANCE_ID}' \
+                          --query '{Status:Status,ResponseCode:ResponseCode,Output:StandardOutputContent,Error:StandardErrorContent}' \
+                          --output json
+                    """
+
+                    echo "SSM deployment completed successfully."
                 }
             }
         }
@@ -267,11 +309,10 @@ pipeline {
 
         success {
             echo 'Day-Care CI pipeline completed successfully.'
-            echo 'Artifact uploaded to private S3.'
 
             script {
                 if (params.DEPLOY_TO_PRODUCTION) {
-                    echo 'Production deployment completed.'
+                    echo 'Production deployment command completed successfully.'
                 } else {
                     echo 'Production was NOT modified. Deployment parameter was false.'
                 }
@@ -283,10 +324,13 @@ pipeline {
         }
 
         always {
-            archiveArtifacts(
-                artifacts: 'daycare-*.tar.gz',
-                allowEmptyArchive: true
-            )
+            // S3 is the artifact store. Do not retain huge packages in Jenkins.
+            sh '''
+                rm -f "$WORKSPACE"/daycare-*.tar.gz
+                rm -f "$WORKSPACE"@tmp/daycare-*.tar.gz
+            '''
+
+            echo 'Jenkins workspace artifact cleanup completed.'
         }
     }
 }
