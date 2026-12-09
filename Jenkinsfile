@@ -6,14 +6,6 @@ pipeline {
         nodejs 'NodeJS-22'
     }
 
-    parameters {
-        booleanParam(
-            name: 'DEPLOY_TO_PRODUCTION',
-            defaultValue: false,
-            description: 'Enable only after successful CI validation and production pre-checks.'
-        )
-    }
-
     environment {
         AWS_REGION = 'ap-south-1'
         ARTIFACT_BUCKET = 'daycare-jenkins-artifacts-773475891350'
@@ -50,11 +42,8 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                // Remove stale packages and old workspace contents.
                 deleteDir()
-
                 checkout scm
-
                 sh 'git rev-parse --short HEAD'
             }
         }
@@ -91,7 +80,6 @@ pipeline {
                     ARCHIVE="$WORKSPACE@tmp/daycare-${BUILD_NUMBER}.tar.gz"
 
                     mkdir -p "$WORKSPACE@tmp"
-
                     rm -f "$ARCHIVE"
 
                     tar -czf "$ARCHIVE" \
@@ -120,7 +108,6 @@ pipeline {
 
                     if tar -tzf "$WORKSPACE/daycare-${BUILD_NUMBER}.tar.gz" |
                       grep -Ei '(^|/)([.]env[^/]*|[^/]*[.]sql|[^/]*[.]backup|[^/]*[.]pem|[^/]*[.]key|[^/]*[.]p12|[^/]*[.]pfx)$'; then
-
                         echo "ERROR: Sensitive file detected."
                         exit 1
                     fi
@@ -137,9 +124,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-
-                    aws sts get-caller-identity \
-                      --region "$AWS_REGION"
+                    aws sts get-caller-identity --region "$AWS_REGION"
                 '''
             }
         }
@@ -174,44 +159,38 @@ pipeline {
             }
         }
 
-        stage('Deploy to Production via SSM') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_PRODUCTION
-                }
-            }
-
+        // Wait indefinitely until a person approves or aborts.
+        stage('Manual Production Approval') {
             steps {
                 script {
+                    input(
+                        message: "CI and artifact checks passed. Approve deployment of Day-Care build ${env.BUILD_NUMBER} (commit ${env.GIT_COMMIT}) to PRODUCTION?",
+                        ok: 'Approve deployment'
+                    )
 
+                    echo "Production deployment approved for build ${env.BUILD_NUMBER}."
+                }
+            }
+        }
+
+        stage('Deploy to Production via SSM') {
+            steps {
+                script {
                     def buildNumber = env.BUILD_NUMBER
 
                     def commands = [
                         'set -Eeuo pipefail',
-
                         "ARTIFACT=/tmp/daycare-${buildNumber}.tar.gz",
-
                         "TMP=/tmp/daycare-deploy-${buildNumber}",
-
-                        // Cleanup temporary files on success or failure.
                         'trap \'rm -rf "$TMP"; rm -f "$ARTIFACT"\' EXIT',
 
-                        // Download the exact build artifact from S3.
                         "aws s3 cp s3://${env.ARTIFACT_BUCKET}/daycare/${buildNumber}/daycare.tar.gz \"\$ARTIFACT\" --region ${env.AWS_REGION}",
 
-                        // Prepare deployment directory.
                         'rm -rf "$TMP"',
                         'mkdir -p "$TMP"',
-
-                        // Extract artifact.
                         'tar -xzf "$ARTIFACT" -C "$TMP"',
-
-                        // Verify deployment script.
                         "test -f \"\$TMP/scripts/deploy-production.sh\"",
-
-                        // Execute deployment script.
                         "bash \"\$TMP/scripts/deploy-production.sh\" ${buildNumber}",
-
                         'echo "Deployment script completed successfully."'
                     ]
 
@@ -244,7 +223,6 @@ pipeline {
                     def status = 'Pending'
 
                     timeout(time: 65, unit: 'MINUTES') {
-
                         while (!(status in [
                             'Success',
                             'Failed',
@@ -255,7 +233,6 @@ pipeline {
                             'Undeliverable',
                             'Terminated'
                         ])) {
-
                             sleep(time: 10, unit: 'SECONDS')
 
                             status = sh(
@@ -274,9 +251,7 @@ pipeline {
                         }
                     }
 
-                    // Retrieve complete SSM result on failure.
                     if (status != 'Success') {
-
                         sh """
                             aws ssm get-command-invocation \
                               --region '${env.AWS_REGION}' \
@@ -289,7 +264,6 @@ pipeline {
                         error("Production deployment failed: ${status}")
                     }
 
-                    // Verify SSM execution result.
                     sh """
                         aws ssm get-command-invocation \
                           --region '${env.AWS_REGION}' \
@@ -306,17 +280,9 @@ pipeline {
     }
 
     post {
-
         success {
             echo 'Day-Care CI pipeline completed successfully.'
-
-            script {
-                if (params.DEPLOY_TO_PRODUCTION) {
-                    echo 'Production deployment command completed successfully.'
-                } else {
-                    echo 'Production was NOT modified. Deployment parameter was false.'
-                }
-            }
+            echo 'Manual approval was granted and the production deployment stage completed successfully.'
         }
 
         failure {
@@ -324,7 +290,6 @@ pipeline {
         }
 
         always {
-            // S3 is the artifact store. Do not retain huge packages in Jenkins.
             sh '''
                 rm -f "$WORKSPACE"/daycare-*.tar.gz
                 rm -f "$WORKSPACE"@tmp/daycare-*.tar.gz
