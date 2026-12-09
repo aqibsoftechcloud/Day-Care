@@ -36,7 +36,8 @@ pipeline {
         AI_CONFIG_ENCRYPTION_KEY = 'build-only-placeholder-encryption-key'
         USER_ID_ENCRYPTION_KEY = 'build-only-placeholder-user-key'
 
-        NEXT_PUBLIC_SITE_URL = 'https://15.252.182.87'
+        // Updated production Elastic IP
+        NEXT_PUBLIC_SITE_URL = 'https://15.252.84.75'
         TRUSTED_PROXY_HOPS = '1'
     }
 
