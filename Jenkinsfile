@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -36,7 +35,7 @@ pipeline {
         AI_CONFIG_ENCRYPTION_KEY = 'build-only-placeholder-encryption-key'
         USER_ID_ENCRYPTION_KEY = 'build-only-placeholder-user-key'
 
-        // Updated production Elastic IP
+        // Production Elastic IP
         NEXT_PUBLIC_SITE_URL = 'https://15.252.84.75'
         TRUSTED_PROXY_HOPS = '1'
     }
@@ -48,6 +47,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
@@ -156,18 +156,32 @@ pipeline {
 
             steps {
                 script {
+
                     def commands = [
                         'set -Eeuo pipefail',
+
                         "ARTIFACT=/tmp/daycare-${env.BUILD_NUMBER}.tar.gz",
+
                         "TMP=/tmp/daycare-deploy-${env.BUILD_NUMBER}",
-                        "aws s3 cp s3://${env.ARTIFACT_BUCKET}/daycare/${env.BUILD_NUMBER}/daycare.tar.gz \"$ARTIFACT\" --region ${env.AWS_REGION}",
+
+                        // Automatically clean temporary files on success or failure.
+                        'trap \'rm -rf "$TMP"; rm -f "$ARTIFACT"\' EXIT',
+
+                        // Download artifact from private S3.
+                        "aws s3 cp s3://${env.ARTIFACT_BUCKET}/daycare/${env.BUILD_NUMBER}/daycare.tar.gz \"\\$ARTIFACT\" --region ${env.AWS_REGION}",
+
                         'rm -rf "$TMP"',
+
                         'mkdir -p "$TMP"',
+
+                        // Extract deployment artifact.
                         'tar -xzf "$ARTIFACT" -C "$TMP"',
-                        "test -f \"$TMP/scripts/deploy-production.sh\"",
-                        "bash \"$TMP/scripts/deploy-production.sh\" ${env.BUILD_NUMBER}",
-                        'rm -rf "$TMP"',
-                        'rm -f "$ARTIFACT"'
+
+                        // Verify deployment script exists.
+                        "test -f \"\\$TMP/scripts/deploy-production.sh\"",
+
+                        // Run production deployment script.
+                        "bash \"\\$TMP/scripts/deploy-production.sh\" ${env.BUILD_NUMBER}"
                     ]
 
                     writeFile(
@@ -180,6 +194,7 @@ pipeline {
                     def commandId = sh(
                         script: '''
                             set -eu
+
                             aws ssm send-command \
                               --region "$AWS_REGION" \
                               --instance-ids "$PRODUCTION_INSTANCE_ID" \
@@ -198,6 +213,7 @@ pipeline {
                     def status = 'Pending'
 
                     timeout(time: 65, unit: 'MINUTES') {
+
                         while (!(status in [
                             'Success',
                             'Failed',
@@ -208,6 +224,7 @@ pipeline {
                             'Undeliverable',
                             'Terminated'
                         ])) {
+
                             sleep(time: 10, unit: 'SECONDS')
 
                             status = sh(
@@ -227,6 +244,7 @@ pipeline {
                     }
 
                     if (status != 'Success') {
+
                         sh """
                             aws ssm get-command-invocation \
                               --region '${env.AWS_REGION}' \
@@ -235,6 +253,7 @@ pipeline {
                               --query '{Status:Status,Details:StatusDetails,Output:StandardOutputContent,Error:StandardErrorContent}' \
                               --output json || true
                         """
+
                         error("Production deployment failed: ${status}")
                     }
 
@@ -245,6 +264,7 @@ pipeline {
     }
 
     post {
+
         success {
             echo 'Day-Care CI pipeline completed successfully.'
             echo 'Artifact uploaded to private S3.'
