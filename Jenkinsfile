@@ -197,7 +197,8 @@ pipeline {
                     writeFile(
                         file: 'ssm-parameters.json',
                         text: groovy.json.JsonOutput.toJson([
-                            commands: commands
+                            commands: commands,
+                            executionTimeout: ['900']
                         ])
                     )
 
@@ -210,7 +211,7 @@ pipeline {
                               --instance-ids "$PRODUCTION_INSTANCE_ID" \
                               --document-name AWS-RunShellScript \
                               --parameters file://ssm-parameters.json \
-                              --timeout-seconds 3600 \
+                              --timeout-seconds 900 \
                               --comment "Day-Care production deployment build ${BUILD_NUMBER}" \
                               --query 'Command.CommandId' \
                               --output text
@@ -222,7 +223,7 @@ pipeline {
 
                     def status = 'Pending'
 
-                    timeout(time: 65, unit: 'MINUTES') {
+                    timeout(time: 16, unit: 'MINUTES') {
                         while (!(status in [
                             'Success',
                             'Failed',
@@ -233,7 +234,7 @@ pipeline {
                             'Undeliverable',
                             'Terminated'
                         ])) {
-                            sleep(time: 10, unit: 'SECONDS')
+                            sleep(time: 5, unit: 'SECONDS')
 
                             status = sh(
                                 script: """
