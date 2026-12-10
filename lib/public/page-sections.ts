@@ -1,6 +1,7 @@
 import { getPageSections } from "@/services/page-section.service";
 import { sanitizeHtmlServer } from "@/lib/sanitize-html.server";
 import { toLocalImageUrl } from "@/lib/public/homepage";
+import { toHeroImageSrc } from "@/lib/hero-image";
 import { getAllPublicHospitalCards } from "@/lib/public/hospitals";
 import type { HomepageHospital } from "@/lib/public/homepage";
 import type {
@@ -113,7 +114,7 @@ export async function getPublicPageSections(pageId: number): Promise<PublicPageS
             id: row.id,
             title: content.title,
             subtitle: content.subtitle?.trim() || null,
-            imageUrl: toLocalImageUrl(content.image ?? null),
+            imageUrl: toHeroImageSrc(content.image ?? null),
             ctaText: content.cta_text?.trim() || null,
             ctaUrl: content.cta_url?.trim() || null,
           };

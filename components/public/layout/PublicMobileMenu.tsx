@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, X } from "lucide-react";
 import type { PublicMenuItem } from "@/lib/public/menu-tree";
 import type { NavSpecialityItem } from "./navigation";
 import type { PublicNavLinkGroups } from "@/lib/public/public-nav-links";
+import type { HomepageWordmark } from "@/types/homepage-settings";
 
 type PublicMobileMenuProps = {
   open: boolean;
@@ -18,6 +19,7 @@ type PublicMobileMenuProps = {
   navLinks: PublicNavLinkGroups;
   /** `${homeHref}#hospitals-heading` — the same in-page anchor `PublicFooter.tsx`'s own "Hospitals" link already uses (there is no dedicated `/hospitals` route). */
   hospitalsHref: string;
+  wordmark: HomepageWordmark;
 };
 
 /**
@@ -29,7 +31,7 @@ type PublicMobileMenuProps = {
  * nothing when `open` is false (no DOM presence to worry about overflow
  * from when closed).
  */
-export function PublicMobileMenu({ open, onClose, cmsRow1Items, specialities, navLinks, hospitalsHref }: PublicMobileMenuProps) {
+export function PublicMobileMenu({ open, onClose, cmsRow1Items, specialities, navLinks, hospitalsHref, wordmark }: PublicMobileMenuProps) {
   // Accordion state — one speciality/menu item open at a time, so a long
   // list doesn't turn into one huge scroll of every treatment at once.
   const [expandedSpecialityId, setExpandedSpecialityId] = useState<number | null>(null);
@@ -64,7 +66,7 @@ export function PublicMobileMenu({ open, onClose, cmsRow1Items, specialities, na
         {/* ---------------- Menu header: logo + close ---------------- */}
         <div className="flex items-center justify-between gap-3 px-4 py-4 border-b border-slate-200 bg-(--public-primary) text-white">
           <Link href="/" onClick={onClose} className="font-black tracking-tight text-lg focus-visible:outline-none">
-            DAY CARE <span className="text-(--public-accent)">SURGERIES</span>
+            {wordmark.primary}<span className="text-(--public-accent)">{wordmark.accent}</span>
           </Link>
           <button
             type="button"
@@ -78,7 +80,7 @@ export function PublicMobileMenu({ open, onClose, cmsRow1Items, specialities, na
 
         {/* ---------------- Hospital CTA ---------------- */}
         <div className="px-4 py-4 border-b border-slate-100 bg-(--public-primary)/[0.04]">
-          <p className="text-sm font-semibold text-slate-800">Find Your Nearest Day Care Surgeries Hospital</p>
+          <p className="text-sm font-semibold text-slate-800">Find Your Nearest MediyaHealth Hospital</p>
           <Link
             href={hospitalsHref}
             onClick={onClose}

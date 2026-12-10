@@ -17,7 +17,7 @@ import type { HomepageIconKey, HomepageIconMap, HomepageIconValue } from "@/type
 
 /**
  * Public data layer for the three CMS-configurable homepage icon
- * sections (Hero Statistics, Why Choose Day Care Surgeries, Our
+ * sections (Hero Statistics, Why Choose MediyaHealth, Our
  * Locations). Converts each stored `HomepageIconValue` into a
  * `RenderableIcon` — either a real `LucideIcon` component (via the
  * static `lib/icon-registry.ts` allowlist, the one place a database
@@ -117,4 +117,19 @@ export const getCachedLocationIconComponents = cache(async (cityIds: number[]) =
 
   const entries = cityIdsResolved.map((cityId) => [cityId, toRenderable(byCity[cityId], "location", assetsById)] as const);
   return Object.fromEntries(entries) as Record<number, RenderableIcon>;
+});
+
+/**
+ * Icons for Why Choose Us cards that carry their OWN icon (cards added in
+ * Homepage Management — the four built-in cards keep reading the Homepage
+ * Icons keys above). Same renderable shape and the same "never a broken icon"
+ * fallbacks as the keyed icons: an unknown Lucide name or a deleted custom
+ * asset falls back to a generic shield.
+ */
+export const getCachedRenderableIconsForValues = cache(async (valuesKey: string): Promise<RenderableIcon[]> => {
+  const values = JSON.parse(valuesKey) as HomepageIconValue[];
+  const assetRows = await getHomepageCustomIconsByIds(collectCustomAssetIds(values));
+  const assetsById = new Map(assetRows.map((row) => [row.id, { path: row.path, width: row.width, height: row.height }]));
+
+  return values.map((value) => toRenderable(value, "why_associated_hospitals", assetsById));
 });

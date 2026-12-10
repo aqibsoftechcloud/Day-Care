@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { SectionHeader } from "@/components/public/shared/SectionHeader";
+import { ContentImages } from "@/components/public/shared/ContentImages";
 import type { PublicGlobalContentDetail } from "@/lib/public/global-content";
 
 type GlobalContentProps = {
@@ -10,10 +11,9 @@ type GlobalContentProps = {
 
 /**
  * Main description + every active content section, in their configured
- * order. The entity's own `imageUrl` is no longer rendered here — it now
- * displays in `GlobalHero.tsx` instead (same existing field, reused there
- * rather than shown twice), so this component is text-only for the main
- * description. Each per-section `section.imageUrl` below (a distinct,
+ * order. The entity's Hero / Banner image (`heroImageUrl`) displays in
+ * `GlobalHero.tsx` only; its Content Images (`contentImages`, a separate
+ * field) render here, directly after the main description. Each per-section `section.imageUrl` below (a distinct,
  * independent field — one optional image per CMS content block, unrelated
  * to the entity's own main image) is untouched. Each CMS section keeps
  * the same `.rte-content` + `dangerouslySetInnerHTML` convention every
@@ -57,7 +57,9 @@ type GlobalContentProps = {
 export function GlobalContent({ detail }: GlobalContentProps) {
   const hasDescription = detail.descriptionHtml.trim().length > 0;
 
-  if (!hasDescription && detail.sections.length === 0) {
+  const hasContentImages = detail.contentImages.length > 0;
+
+  if (!hasDescription && !hasContentImages && detail.sections.length === 0) {
     return null;
   }
 
@@ -71,6 +73,12 @@ export function GlobalContent({ detail }: GlobalContentProps) {
             headingId="global-overview-heading"
           />
           <div className="rte-content mt-6 max-w-225" dangerouslySetInnerHTML={{ __html: detail.descriptionHtml }} />
+        </section>
+      )}
+
+      {hasContentImages && (
+        <section aria-label={`${detail.name} images`} className="bg-white public-container pb-8 sm:pb-10 lg:pr-125">
+          <ContentImages images={detail.contentImages} alt={detail.name} />
         </section>
       )}
 

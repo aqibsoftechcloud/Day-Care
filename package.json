@@ -1,5 +1,5 @@
 {
-  "name": "day-care",
+  "name": "mediyahealth",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,6 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:hero:unit": "node --test --require ./tests/security/register-ts.cjs tests/hero/hero-image.test.cjs",
+    "test:hero:api": "node --test tests/hero/hero-image-api.integration.test.mjs",
+    "test:hero:layout": "node --test tests/hero/hero-layout.test.mjs",
+    "test:images": "node --test --test-concurrency=1 tests/entity-images/entity-images.integration.test.mjs",
+    "test:hospitals": "node --test --test-concurrency=1 tests/hospital-assignment/hospital-assignment.integration.test.mjs",
+    "test:hero": "npm run test:hero:unit && npm run test:hero:api && npm run test:hero:layout",
+    "test:homepage": "node --test --test-concurrency=1 \"tests/homepage/*.test.mjs\"",
     "test:security": "node --test --require ./tests/security/register-ts.cjs tests/security/sanitize-html.test.cjs",
     "test:security:integration": "node --test tests/security/integration.test.mjs",
     "test:security:session": "node --test tests/security/session-richtext.test.mjs",

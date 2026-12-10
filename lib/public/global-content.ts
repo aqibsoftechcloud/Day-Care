@@ -18,6 +18,7 @@ import {
 } from "@/lib/public/urls";
 import { toLocalImageUrl } from "@/lib/public/homepage";
 import type { HomepageBlog } from "@/lib/public/homepage";
+import { toHeroImageSrc } from "@/lib/hero-image";
 import { toEditorContent } from "@/lib/rich-text";
 
 /**
@@ -71,7 +72,10 @@ export type PublicGlobalContentDetail = {
   shortDescription: string | null;
   /** Rich HTML from the admin's Tiptap editor — same `.rte-content` convention as every other admin-authored HTML field on this site. Empty string when there's no description. */
   descriptionHtml: string;
-  imageUrl: string | null;
+  /** Hero / banner image ONLY (`hero_image`). Never the icon or a content image. */
+  heroImageUrl: string | null;
+  /** Content images (`content_images`), in order — rendered inside the page content, never in the hero. */
+  contentImages: string[];
   metaTitle: string | null;
   metaDescription: string | null;
   sections: PublicGlobalSection[];
@@ -226,7 +230,8 @@ async function buildGlobalTreatmentDetail(
     href: getGlobalTreatmentUrl(globalTreatment.seo_url),
     shortDescription: globalTreatment.short_description?.trim() || null,
     descriptionHtml: sanitizeHtmlServer(toEditorContent(globalTreatment.description)),
-    imageUrl: toLocalImageUrl(globalTreatment.image),
+    heroImageUrl: toHeroImageSrc(globalTreatment.hero_image),
+    contentImages: globalTreatment.content_images,
     metaTitle: globalTreatment.meta_title?.trim() || null,
     metaDescription: globalTreatment.meta_description?.trim() || null,
     sections,
@@ -272,7 +277,8 @@ async function buildGlobalSpecialityDetail(
     href: getGlobalSpecialityUrl(globalSpeciality.seo_url),
     shortDescription: globalSpeciality.short_description?.trim() || null,
     descriptionHtml: sanitizeHtmlServer(toEditorContent(globalSpeciality.description)),
-    imageUrl: toLocalImageUrl(globalSpeciality.image),
+    heroImageUrl: toHeroImageSrc(globalSpeciality.hero_image),
+    contentImages: globalSpeciality.content_images,
     metaTitle: globalSpeciality.meta_title?.trim() || null,
     metaDescription: globalSpeciality.meta_description?.trim() || null,
     sections,

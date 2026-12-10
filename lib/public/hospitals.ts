@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { toHeroImageSrc } from "@/lib/hero-image";
 import { getHospitalBySeoUrl, getHospitalsPage } from "@/services/hospital.service";
 import { getActiveHospitalGalleryItems } from "@/services/gallery.service";
 import { getSpecialities } from "@/services/speciality.service";
@@ -207,7 +208,7 @@ export async function resolvePublicHospital(citySeoUrl: string, hospitalSeoUrl: 
       href: getTreatmentUrl(treatment.city.seo_url, treatment.seo_url),
       name: treatment.sub_speciality_title?.trim() || treatment.sub_speciality_name,
       shortDescription: treatment.short_description?.trim() || null,
-      iconUrl: toLocalImageUrl(treatment.card_icon),
+      iconUrl: toHeroImageSrc(treatment.card_icon),
     })),
     doctors: doctorRows.map((doctor) => ({
       id: doctor.id,

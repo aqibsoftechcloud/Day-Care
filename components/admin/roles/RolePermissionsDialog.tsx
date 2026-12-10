@@ -34,7 +34,7 @@ type RolePermissionsDialogProps = {
 
 // Canonical column order — modules that only have a subset (e.g. just
 // "view") simply omit the missing columns; nothing is invented per row.
-const ACTION_ORDER = ["view", "create", "update", "delete"];
+const ACTION_ORDER = ["view", "create", "update", "delete", "publish"];
 
 const OTHER_SECTION_LABEL = "Other";
 
@@ -433,6 +433,9 @@ function RolePermissionsBody({
                       <th className="sticky top-0 z-10 w-16 bg-muted px-2 py-2.5 text-center">
                         Delete
                       </th>
+                      <th className="sticky top-0 z-10 w-16 bg-muted px-2 py-2.5 text-center">
+                        Publish
+                      </th>
                     </tr>
                   </thead>
                   {visibleSections.map((section) => {
@@ -444,7 +447,7 @@ function RolePermissionsBody({
                       >
                         <tr className="border-b border-border bg-muted/60">
                           <th
-                            colSpan={5}
+                            colSpan={6}
                             scope="colgroup"
                             className="px-4 py-2 text-left"
                           >

@@ -27,7 +27,7 @@ export async function generateMetadata({ searchParams }: SpecialitiesPageProps):
 
   const metadata = buildPublicMetadata({
     title: page > 1 ? `Specialities — Page ${page}` : "Specialities",
-    description: "Explore clinical specialities offered across Day Care Surgeries.",
+    description: "Explore clinical specialities offered across MediyaHealth.",
     canonicalPath: page > 1 ? `${getSpecialitiesUrl()}?page=${page}` : getSpecialitiesUrl(),
   });
 

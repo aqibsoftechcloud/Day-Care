@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contentImagesSchema } from "@/validators/content-images.validator";
 
 export const globalTreatmentStatusSchema = z.enum(["active", "inactive"]);
 
@@ -46,6 +47,8 @@ export const createGlobalTreatmentSchema = z.object({
     (value) => (value === "" ? null : value),
     z.coerce.number().int().positive().nullable().optional()
   ),
+  // Ordered images shown inside the page content (JSON list; independent of the hero and icon images).
+  content_images: contentImagesSchema.optional(),
   status: globalTreatmentStatusSchema.optional(),
 });
 

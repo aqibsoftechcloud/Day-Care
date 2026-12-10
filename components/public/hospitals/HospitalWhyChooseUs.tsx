@@ -54,7 +54,7 @@ export function HospitalWhyChooseUs({ hospitalName, whyChooseUs }: HospitalWhyCh
     >
       <div className="public-container py-10 sm:py-12">
         <SectionHeader
-          eyebrow="Why Day Care Surgeries"
+          eyebrow="Why MediyaHealth"
           title={heading || `Why Choose ${hospitalName}?`}
           headingId="hospital-why-us-title"
           align="center"

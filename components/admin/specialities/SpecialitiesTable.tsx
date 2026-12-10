@@ -74,12 +74,12 @@ export function SpecialitiesTable({
       },
       {
         id: "city_hospital",
-        header: "City / Hospital",
+        header: "City / Hospitals",
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex flex-col gap-0.5 py-0.5 text-body-sm">
             <span className="text-foreground">{row.original.city.city_name}</span>
-            <span className="text-caption">{row.original.hospital ? row.original.hospital.hospital_name : "—"}</span>
+            <span className="text-caption">{row.original.hospitals.length > 0 ? row.original.hospitals.map((hospital) => hospital.hospital_name).join(", ") : "—"}</span>
           </div>
         ),
       },

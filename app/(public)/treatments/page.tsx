@@ -31,7 +31,7 @@ export async function generateMetadata({ searchParams }: TreatmentsPageProps): P
 
   const metadata = buildPublicMetadata({
     title: page > 1 ? `Treatments — Page ${page}` : "Treatments",
-    description: "Explore treatments offered across Day Care Surgeries.",
+    description: "Explore treatments offered across MediyaHealth.",
     canonicalPath: page > 1 ? `${getTreatmentsUrl()}?page=${page}` : getTreatmentsUrl(),
   });
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { ImageIcon } from "lucide-react";
 import { SectionHeader } from "@/components/public/shared/SectionHeader";
+import { ContentImages } from "@/components/public/shared/ContentImages";
 import type { PublicSpecialityDetail } from "@/lib/public/specialities";
 
 type SpecialityOverviewProps = {
@@ -20,21 +21,26 @@ type SpecialityOverviewProps = {
  * remaining paragraphs render as a separate readable block below it, so
  * a multi-paragraph description isn't collapsed into one line.
  *
- * The right column is `detail.imageUrl` — the speciality's own real
- * `speciality_logo` field (the same image the Hero used to show as a
- * small circular icon), reused here at a larger, more editorial size
- * rather than inventing a second image source. When a speciality has no
- * logo uploaded, a plain neutral placeholder panel renders instead (never
+ * The right column is the FIRST of the speciality's Content Images
+ * (`content_images`); any further content images follow in a grid below the
+ * text. The hero image and the card icon are separate fields and never
+ * appear here. When a speciality has no content image, a plain neutral placeholder panel renders instead (never
  * a fabricated or stock image), so the two-column layout stays balanced
- * either way. Renders nothing at all when the speciality has no
- * description, since that's this section's own reason to exist.
+ * either way. Without a description the text and side panel are
+ * skipped and only the content images (if any) render.
  */
 export function SpecialityOverview({ detail }: SpecialityOverviewProps) {
   const [imageFailed, setImageFailed] = useState(false);
-  const showImage = Boolean(detail.imageUrl) && !imageFailed;
+  const [firstImage, ...otherImages] = detail.contentImages;
+  const showImage = Boolean(firstImage) && !imageFailed;
 
   if (detail.description.length === 0) {
-    return null;
+    // No description: the content images (if any) still render, on their own, so they are never silently lost.
+    return detail.contentImages.length > 0 ? (
+      <section aria-label={`${detail.name} images`} className="public-container py-10 sm:py-12">
+        <ContentImages images={detail.contentImages} alt={detail.name} />
+      </section>
+    ) : null;
   }
 
   const [intro, ...rest] = detail.description;
@@ -64,10 +70,11 @@ export function SpecialityOverview({ detail }: SpecialityOverviewProps) {
         <div className="relative aspect-4/3 w-full overflow-hidden rounded-(--public-radius-card) bg-(--public-primary)/5 lg:aspect-square">
           {showImage ? (
             <Image
-              src={detail.imageUrl as string}
+              src={firstImage}
               alt={detail.name}
               fill
               sizes="(min-width: 1024px) 40vw, 90vw"
+              unoptimized={firstImage.startsWith("https://")}
               className="object-cover"
               onError={() => setImageFailed(true)}
             />
@@ -78,6 +85,8 @@ export function SpecialityOverview({ detail }: SpecialityOverviewProps) {
           )}
         </div>
       </div>
+
+      {otherImages.length > 0 && <ContentImages images={otherImages} alt={detail.name} className="mt-10" />}
     </section>
   );
 }

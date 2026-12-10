@@ -100,7 +100,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile }: SidebarProps) 
             </span>
             <span className={cn("flex min-w-0 flex-col leading-none", collapsed && "lg:hidden")}>
               <span className="truncate text-[13.5px] font-semibold tracking-tight text-sidebar-foreground">
-                Day Care Surgeries
+                MediyaHealth
               </span>
               <span className="mt-0.5 truncate text-[11px] font-medium text-sidebar-foreground/45">
                 Admin Console

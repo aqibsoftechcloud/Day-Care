@@ -8,8 +8,9 @@ import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormDialog } from "@/components/admin/FormDialog";
 import { FormFieldGrid } from "@/components/admin/FormFieldGrid";
-import { FileUploadArea } from "@/components/admin/FileUploadArea";
-import { TreatmentImageField } from "@/components/admin/TreatmentImageField";
+import { HeroImageField, heroImageError, heroImageSubmitValue, initialHeroImageState, type HeroImageFieldState } from "@/components/admin/HeroImageField";
+import { ContentImagesField } from "@/components/admin/ContentImagesField";
+import { uploadGlobalSpecialitySectionImage } from "@/lib/api/global-speciality-sections";
 import { LoadingButton } from "@/components/admin/LoadingButton";
 import { RichTextEditor } from "@/components/admin/editor/RichTextEditor";
 import { Button } from "@/components/ui/button";
@@ -61,8 +62,6 @@ import { languagesKeys } from "@/components/admin/languages/queries";
 import { getGlobalSpecialityUrl } from "@/lib/public/urls";
 import type { GlobalSpeciality, SetGlobalSpecialityNavigationInput } from "@/types/global-speciality";
 
-const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
-const IMAGE_HINT = "JPG, PNG, WEBP or GIF, up to 5MB";
 type TabValue = "basic" | "content" | "faqs" | "seo";
 
 /** Mirrors validators/global-speciality.validator.ts's createGlobalSpecialitySchema. Deliberately has NO city/hospital/location/doctor-speciality fields — a global speciality is city-independent by design. */
@@ -222,10 +221,10 @@ function GlobalSpecialityForm({
     },
   });
 
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
-  const [imageRemoved, setImageRemoved] = useState(false);
-  const [cardIconFiles, setCardIconFiles] = useState<File[]>([]);
-  const [cardIconRemoved, setCardIconRemoved] = useState(false);
+  // Three INDEPENDENT image fields — separate state, separate API fields, separate database columns.
+  const [heroState, setHeroState] = useState<HeroImageFieldState>(() => initialHeroImageState(liveGlobalSpeciality?.hero_image));
+  const [contentImages, setContentImages] = useState<string[]>(() => liveGlobalSpeciality?.content_images ?? []);
+  const [iconState, setIconState] = useState<HeroImageFieldState>(() => initialHeroImageState(liveGlobalSpeciality?.card_icon));
 
   const [faqs, setFaqs] = useState<GlobalSpecialityFaqDraft[]>([]);
   const [originalFaqIds, setOriginalFaqIds] = useState<number[]>([]);
@@ -337,11 +336,17 @@ function GlobalSpecialityForm({
         meta_description: values.meta_description ? values.meta_description : null,
         status: values.status,
       };
-      const image = imageFiles.length > 0 ? imageFiles[0] : imageRemoved ? null : undefined;
-      const cardIcon = cardIconFiles.length > 0 ? cardIconFiles[0] : cardIconRemoved ? null : undefined;
+      const heroProblem = heroImageError(heroState, liveGlobalSpeciality?.hero_image);
+      if (heroProblem) throw new ApiError(400, heroProblem);
+      const iconProblem = heroImageError(iconState, liveGlobalSpeciality?.card_icon);
+      if (iconProblem) throw new ApiError(400, iconProblem);
+      const payloadWithImages = { ...payload, content_images: contentImages };
+      // File (upload), string (external URL), null (remove) or undefined (unchanged) — one value per image type.
+      const image = heroImageSubmitValue(heroState, liveGlobalSpeciality?.hero_image);
+      const cardIcon = heroImageSubmitValue(iconState, liveGlobalSpeciality?.card_icon);
       const result = liveGlobalSpeciality
-        ? await updateGlobalSpeciality(liveGlobalSpeciality.id, payload, image, cardIcon)
-        : await createGlobalSpeciality(payload, image, cardIcon);
+        ? await updateGlobalSpeciality(liveGlobalSpeciality.id, payloadWithImages, image, cardIcon)
+        : await createGlobalSpeciality(payloadWithImages, image, cardIcon);
 
       const currentIds = faqs.filter((faq) => faq.id !== null).map((faq) => faq.id as number);
       const toDelete = originalFaqIds.filter((id) => !currentIds.includes(id));
@@ -537,50 +542,36 @@ function GlobalSpecialityForm({
                   <FieldError errors={[errors.status]} />
                 </Field>
 
-                <Field className="sm:col-span-2">
-                  <FieldLabel>
-                    Image <span className="text-muted-foreground">(optional)</span>
-                  </FieldLabel>
-                  {liveGlobalSpeciality?.image && !imageRemoved && imageFiles.length === 0 && (
-                    <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- small preview of the currently stored image. */}
-                      <img src={liveGlobalSpeciality.image} alt="" className="size-10 shrink-0 rounded-md border border-border object-contain" />
-                      <span className="flex-1 text-body-sm text-muted-foreground">Current image — upload a new file to replace it.</span>
-                      <button
-                        type="button"
-                        onClick={() => setImageRemoved(true)}
-                        disabled={mutation.isPending}
-                        className="shrink-0 text-body-sm font-medium text-destructive hover:underline disabled:pointer-events-none disabled:opacity-50"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                  <FileUploadArea
-                    files={imageFiles}
-                    onFilesChange={(files) => {
-                      setImageFiles(files);
-                      if (files.length > 0) setImageRemoved(false);
-                    }}
-                    accept={IMAGE_ACCEPT}
-                    hint={IMAGE_HINT}
+                <div className="sm:col-span-2 flex flex-col gap-6 border-t border-border pt-5">
+                  <HeroImageField
+                    id="global-speciality-hero-image"
+                    label="Hero / Banner Image"
+                    description="The full-width banner at the very top of this global speciality page. It is not shown in the page content or on listing cards."
+                    current={liveGlobalSpeciality?.hero_image}
+                    state={heroState}
+                    onChange={setHeroState}
                     disabled={mutation.isPending}
                   />
-                </Field>
 
-                <TreatmentImageField
-                  label="Speciality Card Icon"
-                  description="Small square icon or transparent image shown on speciality listing cards. If empty, a default icon is used — the hero image is never used here."
-                  currentUrl={liveGlobalSpeciality?.card_icon}
-                  files={cardIconFiles}
-                  onFilesChange={(files) => {
-                    setCardIconFiles(files);
-                    if (files.length > 0) setCardIconRemoved(false);
-                  }}
-                  removed={cardIconRemoved}
-                  onRemove={() => setCardIconRemoved(true)}
-                  disabled={mutation.isPending}
-                />
+                  <ContentImagesField
+                    id="global-speciality-content-images"
+                    value={contentImages}
+                    onChange={setContentImages}
+                    upload={async (file) => (await uploadGlobalSpecialitySectionImage(file)).path}
+                    disabled={mutation.isPending}
+                  />
+
+                  <HeroImageField
+                    id="global-speciality-icon"
+                    label="Speciality Icon"
+                    description="Small icon shown on speciality listing cards. If empty, a default icon is used — the hero and content images are never used here."
+                    guidance="icon"
+                    current={liveGlobalSpeciality?.card_icon}
+                    state={iconState}
+                    onChange={setIconState}
+                    disabled={mutation.isPending}
+                  />
+                </div>
               </FormFieldGrid>
             </FieldSet>
 

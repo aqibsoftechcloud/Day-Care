@@ -16,6 +16,10 @@ type SpecializedCareTabsProps = {
   treatments: SpecializedCareItem[];
   /** The current city's `seo_url`, or `null` on the nationwide homepage — decides whether "View All" opens the city's or the global listing. */
   citySeoUrl: string | null;
+  /** Section copy from Homepage Management. */
+  heading: string;
+  description: string;
+  tabLabels: Record<CategoryKey, string>;
 };
 
 type CategoryIcon = typeof Stethoscope;
@@ -63,7 +67,7 @@ const CATEGORIES: {
  * copy is kept rather than hardcoding the reference's single-category
  * wording.
  */
-export function SpecializedCareTabs({ specialities, treatments, citySeoUrl }: SpecializedCareTabsProps) {
+export function SpecializedCareTabs({ specialities, treatments, citySeoUrl, heading, description, tabLabels }: SpecializedCareTabsProps) {
   const prefersReducedMotion = useReducedMotion();
   const tabsId = useId();
 
@@ -101,10 +105,10 @@ export function SpecializedCareTabs({ specialities, treatments, citySeoUrl }: Sp
             id="specialized-care-heading"
             className="text-[1.75rem] leading-tight font-bold tracking-tight text-(--public-primary) sm:text-3xl"
           >
-            Explore Care That Fits Your Needs
+            {heading}
           </h2>
           <p className="mt-2 text-base text-slate-500 sm:text-lg">
-            Browse our specialities and treatments to find the care that&apos;s right for you.
+            {description}
           </p>
         </div>
 
@@ -138,7 +142,7 @@ export function SpecializedCareTabs({ specialities, treatments, citySeoUrl }: Sp
                     : "bg-white text-(--public-primary) hover:bg-(--public-primary)/5"
                 )}
               >
-                {category.label}
+                {tabLabels[category.key]}
               </button>
             );
           })}
@@ -167,7 +171,7 @@ export function SpecializedCareTabs({ specialities, treatments, citySeoUrl }: Sp
                 {activeItems.map((item) => (
                   <SpecializedCareCard key={item.id} item={item} icon={activeCategory.icon} />
                 ))}
-                <ViewAllCard label={activeCategory.label} href={activeCategory.viewAllHref(citySeoUrl)} />
+                <ViewAllCard label={tabLabels[activeCategory.key]} href={activeCategory.viewAllHref(citySeoUrl)} />
               </div>
             )}
           </motion.div>
@@ -218,6 +222,7 @@ function SpecializedCareCard({ item, icon: Icon }: { item: SpecializedCareItem; 
             alt=""
             width={64}
             height={64}
+            unoptimized={(item.imageUrl as string).startsWith("https://")}
             className="size-16 object-contain"
             onError={() => setImageFailed(true)}
           />

@@ -8,7 +8,7 @@ import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormDialog } from "@/components/admin/FormDialog";
 import { FormFieldGrid } from "@/components/admin/FormFieldGrid";
-import { FileUploadArea } from "@/components/admin/FileUploadArea";
+import { HeroImageField, heroImageError, heroImageSubmitValue, initialHeroImageState, type HeroImageFieldState } from "@/components/admin/HeroImageField";
 import { LoadingButton } from "@/components/admin/LoadingButton";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -29,8 +29,6 @@ import { bannersKeys } from "@/components/admin/banners/queries";
 import { citiesKeys } from "@/components/admin/cities/queries";
 import type { Banner } from "@/types/banner";
 
-const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
-const IMAGE_HINT = "JPG, PNG, WEBP or GIF, up to 5MB";
 
 // Mirrors validators/banner.validator.ts's createBannerSchema exactly —
 // banner_image/mobile_banner_image are handled separately as File state
@@ -126,8 +124,8 @@ function BannerForm({
   const citiesQuery = useQuery({ queryKey: citiesKeys.all, queryFn: listCities });
   const cities = citiesQuery.data?.cities ?? [];
 
-  const [bannerImageFiles, setBannerImageFiles] = useState<File[]>([]);
-  const [mobileBannerImageFiles, setMobileBannerImageFiles] = useState<File[]>([]);
+  const [bannerState, setBannerState] = useState<HeroImageFieldState>(() => initialHeroImageState(initialBanner?.banner_image));
+  const [mobileState, setMobileState] = useState<HeroImageFieldState>(() => initialHeroImageState(initialBanner?.mobile_banner_image));
   const [imageError, setImageError] = useState<string | null>(null);
 
   const {
@@ -155,15 +153,18 @@ function BannerForm({
         sorting_order: values.sorting_order === "" ? 0 : Number(values.sorting_order),
         status: values.status,
       };
+      // Each image is a File (upload), a string (external URL), null (remove — mobile only) or undefined (unchanged).
+      const desktop = heroImageSubmitValue(bannerState, initialBanner?.banner_image);
+      const mobile = heroImageSubmitValue(mobileState, initialBanner?.mobile_banner_image);
       if (mode === "create") {
         return createBanner(payload, {
-          banner_image: bannerImageFiles[0],
-          mobile_banner_image: mobileBannerImageFiles[0] ?? null,
+          banner_image: desktop as File | string,
+          mobile_banner_image: mobile ?? null,
         });
       }
       return updateBanner(bannerId as number, payload, {
-        banner_image: bannerImageFiles[0] ?? null,
-        mobile_banner_image: mobileBannerImageFiles[0] ?? null,
+        banner_image: desktop ?? undefined,
+        mobile_banner_image: mobile,
       });
     },
     onSuccess: () => {
@@ -177,8 +178,9 @@ function BannerForm({
   });
 
   const onSubmit = (values: BannerFormValues) => {
-    if (mode === "create" && bannerImageFiles.length === 0) {
-      setImageError("Banner image is required.");
+    const problem = heroImageError(bannerState, initialBanner?.banner_image, true) ?? heroImageError(mobileState, initialBanner?.mobile_banner_image);
+    if (problem) {
+      setImageError(problem);
       return;
     }
     setImageError(null);
@@ -270,53 +272,36 @@ function BannerForm({
           <FieldError errors={[errors.banner_url]} />
         </Field>
 
-        <Field className="sm:col-span-2">
-          <FieldLabel>
-            Banner Image <span className="text-destructive">*</span>
-          </FieldLabel>
-          {mode === "edit" && initialBanner && bannerImageFiles.length === 0 && (
-            <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- small preview of the currently stored image. */}
-              <img src={initialBanner.banner_image} alt="" className="size-10 rounded-md border border-border object-cover" />
-              <span className="text-body-sm text-muted-foreground">Current image — upload a new file to replace it.</span>
-            </div>
-          )}
-          <FileUploadArea
-            files={bannerImageFiles}
-            onFilesChange={(files) => {
-              setBannerImageFiles(files);
-              if (files.length > 0) setImageError(null);
+        <div className="sm:col-span-2">
+          <HeroImageField
+            id="banner-image"
+            label="Banner Image"
+            description="The hero background on the homepage. Upload a file or paste an image URL."
+            current={initialBanner?.banner_image}
+            state={bannerState}
+            onChange={(next) => {
+              setBannerState(next);
+              setImageError(null);
             }}
-            accept={IMAGE_ACCEPT}
-            hint={IMAGE_HINT}
+            required
+            allowRemove={false}
+            error={imageError}
             disabled={mutation.isPending}
-            error={imageError ?? undefined}
           />
-        </Field>
+        </div>
 
-        <Field className="sm:col-span-2">
-          <FieldLabel>
-            Mobile Banner Image <span className="text-muted-foreground">(optional)</span>
-          </FieldLabel>
-          {mode === "edit" && initialBanner?.mobile_banner_image && mobileBannerImageFiles.length === 0 && (
-            <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- small preview of the currently stored image. */}
-              <img
-                src={initialBanner.mobile_banner_image}
-                alt=""
-                className="size-10 rounded-md border border-border object-cover"
-              />
-              <span className="text-body-sm text-muted-foreground">Current image — upload a new file to replace it.</span>
-            </div>
-          )}
-          <FileUploadArea
-            files={mobileBannerImageFiles}
-            onFilesChange={setMobileBannerImageFiles}
-            accept={IMAGE_ACCEPT}
-            hint={IMAGE_HINT}
+        <div className="sm:col-span-2">
+          <HeroImageField
+            id="banner-mobile-image"
+            label="Mobile Banner Image"
+            description="Shown on phones instead of the banner image. If left empty, the banner image is used (cropped to fit)."
+            current={initialBanner?.mobile_banner_image}
+            state={mobileState}
+            onChange={setMobileState}
+            guidance="none"
             disabled={mutation.isPending}
           />
-        </Field>
+        </div>
       </FormFieldGrid>
 
       <DialogFooter>

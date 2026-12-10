@@ -179,7 +179,7 @@ function SpecialityWhyChooseUsForm({
         </FieldLabel>
         <Input
           id="why-choose-us-heading"
-          placeholder="e.g. Why Choose Day Care Surgeries for ENT?"
+          placeholder="e.g. Why Choose MediyaHealth for ENT?"
           {...register("heading")}
         />
         <FieldError errors={[errors.heading]} />

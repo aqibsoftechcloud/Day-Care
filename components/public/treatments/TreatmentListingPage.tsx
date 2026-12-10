@@ -1,4 +1,4 @@
-import { TreatmentCard } from "@/components/public/treatments/TreatmentCard";
+import { TreatmentCompactCard } from "@/components/public/treatments/TreatmentCompactCard";
 import { ListingPagination } from "@/components/public/shared/ListingPagination";
 import { AppointmentLeadForm } from "@/components/public/home/AppointmentLeadForm";
 import { getTreatmentsUrl } from "@/lib/public/urls";
@@ -32,13 +32,13 @@ export function TreatmentListingPage({ listing }: TreatmentListingPageProps) {
           <PublicBreadcrumb className="mb-4" items={[{ label: "Home", href: "/" }, { label: "Treatments" }]} />
           <h1 className="text-2xl font-black tracking-tight text-(--public-primary) sm:text-3xl">Treatments</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
-            Explore treatments offered across Day Care Surgeries.
+            Explore treatments offered across MediyaHealth.
           </p>
 
           {items.length > 0 ? (
-            <div className="mt-8 grid grid-cols-1 gap-5 sm:mt-10 sm:grid-cols-2">
+            <div className="mt-8 grid auto-rows-fr grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5">
               {items.map((treatment) => (
-                <TreatmentCard key={treatment.id} treatment={treatment} />
+                <TreatmentCompactCard key={treatment.id} treatment={treatment} />
               ))}
             </div>
           ) : (

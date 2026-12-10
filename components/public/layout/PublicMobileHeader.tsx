@@ -9,6 +9,7 @@ import type { PublicNavLinkGroups } from "@/lib/public/public-nav-links";
 import { CitySelector } from "@/components/public/layout/CitySelector";
 import { SearchBar } from "@/components/public/layout/SearchBar";
 import { PublicMobileMenu } from "@/components/public/layout/PublicMobileMenu";
+import type { HomepageWordmark } from "@/types/homepage-settings";
 import type { NavSpecialityItem } from "./navigation";
 
 type PublicMobileHeaderProps = {
@@ -19,6 +20,7 @@ type PublicMobileHeaderProps = {
   specialities: NavSpecialityItem[];
   navLinks: PublicNavLinkGroups;
   hospitalsHref: string;
+  wordmark: HomepageWordmark;
 };
 
 /**
@@ -39,6 +41,7 @@ export function PublicMobileHeader({
   specialities,
   navLinks,
   hospitalsHref,
+  wordmark,
 }: PublicMobileHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -49,7 +52,7 @@ export function PublicMobileHeader({
           href="/"
           className="min-w-0 shrink truncate font-black tracking-tight text-sm sm:text-base text-(--color-header-text) focus-visible:outline-none"
         >
-          DAY CARE <span className="text-(--color-header-active)">SURGERIES</span>
+          {wordmark.primary}<span className="text-(--color-header-active)">{wordmark.accent}</span>
         </Link>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -81,6 +84,7 @@ export function PublicMobileHeader({
         specialities={specialities}
         navLinks={navLinks}
         hospitalsHref={hospitalsHref}
+        wordmark={wordmark}
       />
     </div>
   );

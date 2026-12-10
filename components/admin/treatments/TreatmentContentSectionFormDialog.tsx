@@ -173,7 +173,7 @@ function TreatmentContentSectionForm({
         <FieldError errors={[errors.content]} />
       </Field>
 
-      <SectionImageField label="Image" value={image} onChange={setImage} disabled={busy} />
+      <SectionImageField label="Image" value={image} onChange={setImage} disabled={busy} recommendedSize="1760 × 640 px (2.75:1)" />
 
       <Field>
         <FieldLabel htmlFor="treatment-content-section-status">Status</FieldLabel>

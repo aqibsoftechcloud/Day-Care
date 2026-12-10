@@ -16,7 +16,10 @@ export type GlobalTreatment = {
   seo_url: string;
   short_description: string | null;
   description: string | null;
-  image: string | null;
+  /** Hero / banner image (the page banner) — independent of `content_images` and `card_icon`. */
+  hero_image: string | null;
+  /** Ordered images shown inside the page content — never the banner or the icon. */
+  content_images: string[];
   /** Compact listing-card icon — independent of `image` (the detail hero). */
   card_icon: string | null;
   meta_title: string | null;
@@ -36,6 +39,7 @@ export type ListGlobalTreatmentsFilter = {
 
 /** Mirrors validators/global-treatment.validator.ts's createGlobalTreatmentSchema — `image` is handled separately as a multipart file. */
 export type CreateGlobalTreatmentInput = {
+  content_images?: string[];
   treatment_name: string;
   treatment_title?: string | null;
   seo_url: string;

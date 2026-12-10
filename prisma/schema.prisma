@@ -66,27 +66,27 @@ model roles {
 }
 
 model users {
-  id         Int          @id @default(autoincrement()) @db.UnsignedInt
-  name       String       @db.VarChar(150)
-  email      String       @unique(map: "uq_users_email") @db.VarChar(255)
-  password   String       @db.VarChar(255)
-  role_id    Int          @db.UnsignedInt
-  status     users_status @default(active)
+  id              Int          @id @default(autoincrement()) @db.UnsignedInt
+  name            String       @db.VarChar(150)
+  email           String       @unique(map: "uq_users_email") @db.VarChar(255)
+  password        String       @db.VarChar(255)
+  role_id         Int          @db.UnsignedInt
+  status          users_status @default(active)
   // Bumped to revoke every outstanding session JWT of this user (logout, password change).
-  session_version Int     @default(0) @db.UnsignedInt
-  created_at DateTime     @default(now()) @db.Timestamp(0)
-  updated_at DateTime     @default(now()) @db.Timestamp(0)
-  roles      roles        @relation(fields: [role_id], references: [id], map: "fk_users_role")
+  session_version Int          @default(0) @db.UnsignedInt
+  created_at      DateTime     @default(now()) @db.Timestamp(0)
+  updated_at      DateTime     @default(now()) @db.Timestamp(0)
+  roles           roles        @relation(fields: [role_id], references: [id], map: "fk_users_role")
 
   @@index([role_id], map: "idx_users_role_id")
 }
 
 model appointment_leads {
-  id           Int       @id @default(autoincrement()) @db.UnsignedInt
-  first_name   String    @db.VarChar(100)
-  last_name    String    @db.VarChar(100)
-  email        String    @db.VarChar(255)
-  phone_number String    @db.VarChar(30)
+  id                  Int       @id @default(autoincrement()) @db.UnsignedInt
+  first_name          String    @db.VarChar(100)
+  last_name           String    @db.VarChar(100)
+  email               String    @db.VarChar(255)
+  phone_number        String    @db.VarChar(30)
   // Set by the configurable consultation form. Deliberately plain columns, NOT
   // foreign keys — a lead is historical data and must survive a city/treatment
   // being deleted or deactivated. Display-name snapshots live in extra_data.
@@ -96,10 +96,10 @@ model appointment_leads {
   // Every answer to a non-column field (custom admin-added fields + the
   // city/treatment label snapshots), as [{ key, label, value }] — so renaming
   // or removing a form field later never loses what a visitor submitted.
-  extra_data   Json?
-  created_at   DateTime  @default(now()) @db.Timestamp(0)
-  updated_at   DateTime  @default(now()) @db.Timestamp(0)
-  deleted_at   DateTime? @db.Timestamp(0)
+  extra_data          Json?
+  created_at          DateTime  @default(now()) @db.Timestamp(0)
+  updated_at          DateTime  @default(now()) @db.Timestamp(0)
+  deleted_at          DateTime? @db.Timestamp(0)
 
   @@index([created_at], map: "idx_appointment_leads_created_at")
   @@index([city_id], map: "idx_appointment_leads_city_id")
@@ -107,17 +107,18 @@ model appointment_leads {
 }
 
 model banners {
-  id                  Int            @id @default(autoincrement()) @db.UnsignedInt
-  banner_name         String         @db.VarChar(255)
-  banner_url          String?        @db.VarChar(500)
-  banner_image        String         @db.VarChar(500)
-  mobile_banner_image String?        @db.VarChar(500)
-  city_id             Int            @db.UnsignedInt
-  sorting_order       Int            @default(0)
-  status              banners_status @default(active)
-  created_at          DateTime       @default(now()) @db.Timestamp(0)
-  updated_at          DateTime       @default(now()) @db.Timestamp(0)
-  cities              cities         @relation(fields: [city_id], references: [id], map: "fk_banners_city")
+  id                  Int                 @id @default(autoincrement()) @db.UnsignedInt
+  banner_name         String              @db.VarChar(255)
+  banner_url          String?             @db.VarChar(500)
+  banner_image        String              @db.VarChar(500)
+  mobile_banner_image String?             @db.VarChar(500)
+  city_id             Int                 @db.UnsignedInt
+  sorting_order       Int                 @default(0)
+  status              banners_status      @default(active)
+  created_at          DateTime            @default(now()) @db.Timestamp(0)
+  updated_at          DateTime            @default(now()) @db.Timestamp(0)
+  cities              cities              @relation(fields: [city_id], references: [id], map: "fk_banners_city")
+  homepage_settings   homepage_settings[]
 
   @@index([city_id], map: "idx_banners_city_id")
   @@index([sorting_order], map: "idx_banners_sorting_order")
@@ -232,29 +233,29 @@ model bookaform_data {
 }
 
 model cities {
-  id               Int            @id @default(autoincrement()) @db.UnsignedInt
-  language_id      Int            @db.UnsignedInt
-  city_name        String         @db.VarChar(150)
-  meta_title       String?        @db.VarChar(255)
-  meta_description String?        @db.Text
-  meta_keywords    String?        @db.VarChar(500)
-  seo_url          String         @unique(map: "uq_cities_seo_url") @db.VarChar(255)
-  status           cities_status  @default(active)
-  created_at       DateTime       @default(now()) @db.Timestamp(0)
-  updated_at       DateTime       @default(now()) @db.Timestamp(0)
-  banners                 banners[]
-  blogs                   blogs[]
-  languages               languages                 @relation(fields: [language_id], references: [id], map: "fk_cities_language")
-  doctor_pages            doctor_pages[]
-  doctors                 doctors[]
-  hospitals               hospitals[]
-  locations               locations[]
-  menus                   menus[]
-  pages                   pages[]
-  specialities            specialities[]
-  testimonials            testimonials[]
-  treatments              treatments[]
-  homepage_icon_settings  homepage_icon_settings[]
+  id                     Int                      @id @default(autoincrement()) @db.UnsignedInt
+  language_id            Int                      @db.UnsignedInt
+  city_name              String                   @db.VarChar(150)
+  meta_title             String?                  @db.VarChar(255)
+  meta_description       String?                  @db.Text
+  meta_keywords          String?                  @db.VarChar(500)
+  seo_url                String                   @unique(map: "uq_cities_seo_url") @db.VarChar(255)
+  status                 cities_status            @default(active)
+  created_at             DateTime                 @default(now()) @db.Timestamp(0)
+  updated_at             DateTime                 @default(now()) @db.Timestamp(0)
+  banners                banners[]
+  blogs                  blogs[]
+  languages              languages                @relation(fields: [language_id], references: [id], map: "fk_cities_language")
+  doctor_pages           doctor_pages[]
+  doctors                doctors[]
+  hospitals              hospitals[]
+  locations              locations[]
+  menus                  menus[]
+  pages                  pages[]
+  specialities           specialities[]
+  testimonials           testimonials[]
+  treatments             treatments[]
+  homepage_icon_settings homepage_icon_settings[]
 
   @@index([language_id], map: "idx_cities_language_id")
   @@index([status], map: "idx_cities_status")
@@ -305,7 +306,6 @@ model homepage_icon_settings {
  * representation" requirement in `HomepageIconValue` actually depends
  * on; the file itself is still stored via the existing `storageProvider`
  * abstraction (lib/storage), same as every other upload.
- *
  * `file_name` is the original uploaded filename, kept for display only
  * (never used to build a path — `storageProvider.upload()` always
  * returns a randomized path, same as every other upload in this
@@ -374,14 +374,14 @@ model doctor_awards {
  * field.
  */
 model doctor_faqs {
-  id         Int               @id @default(autoincrement()) @db.UnsignedInt
-  doctor_id  Int               @db.UnsignedInt
-  title      String            @db.VarChar(255)
-  text       String            @db.Text
+  id         Int                @id @default(autoincrement()) @db.UnsignedInt
+  doctor_id  Int                @db.UnsignedInt
+  title      String             @db.VarChar(255)
+  text       String             @db.Text
   status     doctor_faqs_status @default(active)
-  created_at DateTime          @default(now()) @db.Timestamp(0)
-  updated_at DateTime          @default(now()) @db.Timestamp(0)
-  doctors    doctors           @relation(fields: [doctor_id], references: [id], onDelete: Cascade, map: "fk_doctor_faqs_doctor")
+  created_at DateTime           @default(now()) @db.Timestamp(0)
+  updated_at DateTime           @default(now()) @db.Timestamp(0)
+  doctors    doctors            @relation(fields: [doctor_id], references: [id], onDelete: Cascade, map: "fk_doctor_faqs_doctor")
 
   @@index([doctor_id], map: "idx_doctor_faqs_doctor_id")
   @@index([status], map: "idx_doctor_faqs_status")
@@ -395,6 +395,36 @@ model doctor_hospitals {
 
   @@id([doctor_id, hospital_id])
   @@index([hospital_id], map: "idx_doctor_hospitals_hospital_id")
+}
+
+/**
+ * Speciality <-> Hospital (many-to-many). One city speciality can be offered at several hospitals of its own city and
+ * a hospital can offer many specialities. This is the source of truth; `specialities.hospital_id` is kept for one
+ * release as a synchronised legacy mirror (first assigned hospital, or NULL) so older readers keep working.
+ */
+model speciality_hospitals {
+  speciality_id Int          @db.UnsignedInt
+  hospital_id   Int          @db.UnsignedInt
+  created_at    DateTime     @default(now()) @db.Timestamp(0)
+  specialities  specialities @relation(fields: [speciality_id], references: [id], onDelete: Cascade, map: "fk_speciality_hospitals_speciality")
+  hospitals     hospitals    @relation(fields: [hospital_id], references: [id], onDelete: Cascade, map: "fk_speciality_hospitals_hospital")
+
+  @@id([speciality_id, hospital_id])
+  @@index([hospital_id], map: "idx_speciality_hospitals_hospital_id")
+}
+
+/**
+ * Treatment <-> Hospital (many-to-many) - same design as `speciality_hospitals`, assigned independently of the parent speciality.
+ */
+model treatment_hospitals {
+  treatment_id Int        @db.UnsignedInt
+  hospital_id  Int        @db.UnsignedInt
+  created_at   DateTime   @default(now()) @db.Timestamp(0)
+  treatments   treatments @relation(fields: [treatment_id], references: [id], onDelete: Cascade, map: "fk_treatment_hospitals_treatment")
+  hospitals    hospitals  @relation(fields: [hospital_id], references: [id], onDelete: Cascade, map: "fk_treatment_hospitals_hospital")
+
+  @@id([treatment_id, hospital_id])
+  @@index([hospital_id], map: "idx_treatment_hospitals_hospital_id")
 }
 
 model doctor_pages {
@@ -579,6 +609,10 @@ model global_treatments {
   image                                   String?                                   @db.VarChar(500)
   // Compact listing-card icon — independent of `image` (the detail-page hero). NULL = fall back to the default card icon, never to `image`.
   card_icon                               String?                                   @db.VarChar(500)
+  // Hero / banner image of the detail page (an /uploads path or an https URL). Independent of `content_images` and `card_icon`.
+  hero_image                              String?                                   @db.VarChar(500)
+  // Ordered images shown inside the page CONTENT (JSON array of /uploads paths or https URLs). Never shown in the hero.
+  content_images                          Json?
   meta_title                              String?                                   @db.VarChar(255)
   meta_description                        String?                                   @db.Text
   meta_keyword                            String?                                   @db.VarChar(500)
@@ -597,7 +631,7 @@ model global_treatments {
   treatments                              treatments[]
   blog_global_treatment_mappings          blog_global_treatment_mappings[]
   blog_category_global_treatment_mappings blog_category_global_treatment_mappings[]
-  global_specialities                     global_specialities?                     @relation(fields: [global_speciality_id], references: [id], onDelete: SetNull, map: "fk_global_treatments_global_speciality")
+  global_specialities                     global_specialities?                      @relation(fields: [global_speciality_id], references: [id], onDelete: SetNull, map: "fk_global_treatments_global_speciality")
 
   @@index([status], map: "idx_global_treatments_status")
   @@index([global_speciality_id], map: "idx_global_treatments_global_speciality_id")
@@ -650,6 +684,10 @@ model global_specialities {
   image                                    String?                                    @db.VarChar(500)
   // Compact listing-card icon - independent of `image` (the detail-page hero). NULL = default card icon, never the hero.
   card_icon                                String?                                    @db.VarChar(500)
+  // Hero / banner image of the detail page (an /uploads path or an https URL). Independent of `content_images` and `card_icon`.
+  hero_image                               String?                                    @db.VarChar(500)
+  // Ordered images shown inside the page CONTENT (JSON array of /uploads paths or https URLs). Never shown in the hero.
+  content_images                           Json?
   meta_title                               String?                                    @db.VarChar(255)
   meta_description                         String?                                    @db.Text
   meta_keyword                             String?                                    @db.VarChar(500)
@@ -793,6 +831,8 @@ model hospitals {
   created_at                   DateTime                       @default(now()) @db.Timestamp(0)
   updated_at                   DateTime                       @default(now()) @db.Timestamp(0)
   doctor_hospitals             doctor_hospitals[]
+  speciality_hospitals         speciality_hospitals[]
+  treatment_hospitals          treatment_hospitals[]
   hospital_faqs                hospital_faqs[]
   cities                       cities                         @relation(fields: [city_id], references: [id], map: "fk_hospitals_city")
   locations                    locations?                     @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "fk_hospitals_location")
@@ -1102,31 +1142,31 @@ model ovulation_calculator {
 }
 
 model pages {
-  id               Int             @id @default(autoincrement()) @db.UnsignedInt
-  language_id      Int             @db.UnsignedInt
-  title            String          @db.VarChar(255)
-  seo_url          String          @unique(map: "uq_pages_seo_url") @db.VarChar(255)
-  meta_title       String?         @db.VarChar(255)
-  meta_description String?         @db.Text
-  meta_keyword     String?         @db.VarChar(500)
-  category         String          @db.VarChar(100)
+  id               Int                    @id @default(autoincrement()) @db.UnsignedInt
+  language_id      Int                    @db.UnsignedInt
+  title            String                 @db.VarChar(255)
+  seo_url          String                 @unique(map: "uq_pages_seo_url") @db.VarChar(255)
+  meta_title       String?                @db.VarChar(255)
+  meta_description String?                @db.Text
+  meta_keyword     String?                @db.VarChar(500)
+  category         String                 @db.VarChar(100)
   // Where this page's link appears in the public footer: the Company column, the bottom legal bar, or nowhere. Replaces the old slug-keyword guess.
   footer_placement pages_footer_placement @default(company)
   // NULL = a GLOBAL page (city-independent) - the same convention `menus.city_id` uses. A city-specific page always has a real city.
-  city_id          Int?            @db.UnsignedInt
-  location_id      Int?            @db.UnsignedInt
+  city_id          Int?                   @db.UnsignedInt
+  location_id      Int?                   @db.UnsignedInt
   // Legacy single rich-text field — kept for backward compatibility.
   // New pages should use `page_sections` instead; the public renderer
   // prefers active sections and only falls back to `body` when a page
   // has none.
-  body             String?         @db.LongText
-  status           pages_status    @default(active)
-  created_at       DateTime        @default(now()) @db.Timestamp(0)
-  updated_at       DateTime        @default(now()) @db.Timestamp(0)
+  body             String?                @db.LongText
+  status           pages_status           @default(active)
+  created_at       DateTime               @default(now()) @db.Timestamp(0)
+  updated_at       DateTime               @default(now()) @db.Timestamp(0)
   // Restrict (not SetNull): deleting a city must never silently turn its pages global.
-  cities           cities?         @relation(fields: [city_id], references: [id], onDelete: Restrict, map: "fk_pages_city")
-  languages        languages       @relation(fields: [language_id], references: [id], map: "fk_pages_language")
-  locations        locations?      @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "fk_pages_location")
+  cities           cities?                @relation(fields: [city_id], references: [id], onDelete: Restrict, map: "fk_pages_city")
+  languages        languages              @relation(fields: [language_id], references: [id], map: "fk_pages_language")
+  locations        locations?             @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "fk_pages_location")
   page_sections    page_sections[]
 
   @@index([category], map: "idx_pages_category")
@@ -1162,51 +1202,57 @@ model page_sections {
 }
 
 model specialities {
-  id                   Int                   @id @default(autoincrement()) @db.UnsignedInt
-  speciality_name      String                @db.VarChar(255)
-  speciality_title     String?               @db.VarChar(255)
-  seo_url              String                @unique(map: "uq_specialities_seo_url") @db.VarChar(255)
-  meta_title           String?               @db.VarChar(255)
-  meta_description     String?               @db.Text
-  meta_keyword         String?               @db.VarChar(500)
-  city_id              Int                   @db.UnsignedInt
-  location_id          Int?                  @db.UnsignedInt
-  hospital_id          Int?                  @db.UnsignedInt
-  speciality_logo      String?               @db.VarChar(500)
+  id                   Int                    @id @default(autoincrement()) @db.UnsignedInt
+  speciality_name      String                 @db.VarChar(255)
+  speciality_title     String?                @db.VarChar(255)
+  seo_url              String                 @unique(map: "uq_specialities_seo_url") @db.VarChar(255)
+  meta_title           String?                @db.VarChar(255)
+  meta_description     String?                @db.Text
+  meta_keyword         String?                @db.VarChar(500)
+  city_id              Int                    @db.UnsignedInt
+  location_id          Int?                   @db.UnsignedInt
+  // LEGACY mirror of `speciality_hospitals` (first assigned hospital, or NULL) - kept in sync for one release; the junction table is the source of truth.
+  hospital_id          Int?                   @db.UnsignedInt
+  speciality_logo      String?                @db.VarChar(500)
   // Compact listing-card icon - independent of `speciality_logo` (the detail-page hero). NULL = default card icon, never the hero.
-  card_icon            String?               @db.VarChar(500)
-  short_description    String?               @db.Text
-  parent_speciality_id Int?                  @db.UnsignedInt
-  keywords_for_doctors String?               @db.VarChar(500)
-  status               specialities_status   @default(active)
-  ai_content_generator Boolean               @default(false)
-  description          String?               @db.LongText
+  card_icon            String?                @db.VarChar(500)
+  // Hero / banner image of the detail page (an /uploads path or an https URL). Independent of `content_images` and `card_icon`.
+  hero_image           String?                @db.VarChar(500)
+  // Ordered images shown inside the page CONTENT (JSON array of /uploads paths or https URLs). Never shown in the hero.
+  content_images       Json?
+  short_description    String?                @db.Text
+  parent_speciality_id Int?                   @db.UnsignedInt
+  keywords_for_doctors String?                @db.VarChar(500)
+  status               specialities_status    @default(active)
+  ai_content_generator Boolean                @default(false)
+  description          String?                @db.LongText
   // Optional link from this clinical speciality to the nationwide doctor
   // taxonomy (e.g. "Proctology" here -> "Proctologist" there) — the ONLY
   // relationship connecting specialities to doctors at all; nullable and
   // SetNull-on-delete since a speciality is fully valid with no doctors
   // section configured. Many specialities rows (one per city) can point at
   // the same doctor_specialities row, since that side is nationwide.
-  doctor_speciality_id Int?                  @db.UnsignedInt
+  doctor_speciality_id Int?                   @db.UnsignedInt
   // Optional link to this speciality's city-independent "global" concept
   // (see `global_specialities`'s own doc comment) — nullable, admin-set
   // only, never auto-matched/backfilled. Purely a discovery pointer: no
   // content ever flows from this row to the global one or back.
-  global_speciality_id Int?                  @db.UnsignedInt
-  created_at           DateTime              @default(now()) @db.Timestamp(0)
-  updated_at           DateTime              @default(now()) @db.Timestamp(0)
+  global_speciality_id Int?                   @db.UnsignedInt
+  created_at           DateTime               @default(now()) @db.Timestamp(0)
+  updated_at           DateTime               @default(now()) @db.Timestamp(0)
   doctor_pages         doctor_pages[]
-  cities               cities                @relation(fields: [city_id], references: [id], map: "fk_specialities_city")
-  hospitals            hospitals?            @relation(fields: [hospital_id], references: [id], onDelete: Restrict, map: "fk_specialities_hospital")
-  locations            locations?            @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "fk_specialities_location")
-  specialities         specialities?         @relation("specialitiesTospecialities", fields: [parent_speciality_id], references: [id], onDelete: Restrict, map: "fk_specialities_parent")
-  other_specialities   specialities[]        @relation("specialitiesTospecialities")
-  doctor_specialities  doctor_specialities?  @relation(fields: [doctor_speciality_id], references: [id], onDelete: SetNull, map: "fk_specialities_doctor_speciality")
-  global_specialities  global_specialities?  @relation(fields: [global_speciality_id], references: [id], onDelete: SetNull, map: "fk_specialities_global_speciality")
+  cities               cities                 @relation(fields: [city_id], references: [id], map: "fk_specialities_city")
+  hospitals            hospitals?             @relation(fields: [hospital_id], references: [id], onDelete: Restrict, map: "fk_specialities_hospital")
+  locations            locations?             @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "fk_specialities_location")
+  specialities         specialities?          @relation("specialitiesTospecialities", fields: [parent_speciality_id], references: [id], onDelete: Restrict, map: "fk_specialities_parent")
+  other_specialities   specialities[]         @relation("specialitiesTospecialities")
+  doctor_specialities  doctor_specialities?   @relation(fields: [doctor_speciality_id], references: [id], onDelete: SetNull, map: "fk_specialities_doctor_speciality")
+  global_specialities  global_specialities?   @relation(fields: [global_speciality_id], references: [id], onDelete: SetNull, map: "fk_specialities_global_speciality")
   speciality_faqs      speciality_faqs[]
   speciality_symptoms  speciality_symptoms[]
   treatments           treatments[]
   speciality_sections  speciality_sections[]
+  speciality_hospitals speciality_hospitals[]
   // Back-relation for testimonials.speciality_id (transition phase — see
   // the patient_specialities/patient_treatments removal plan).
   testimonials         testimonials[]
@@ -1373,41 +1419,47 @@ model treatment_symptoms {
 }
 
 model treatments {
-  id                   Int                  @id @default(autoincrement()) @db.UnsignedInt
-  speciality_id        Int                  @db.UnsignedInt
-  sub_speciality_name  String               @db.VarChar(255)
-  sub_speciality_title String?              @db.VarChar(255)
-  seo_url              String               @unique(map: "uq_treatments_seo_url") @db.VarChar(255)
-  meta_title           String?              @db.VarChar(255)
-  meta_description     String?              @db.Text
-  meta_keyword         String?              @db.VarChar(500)
-  language_id          Int                  @db.UnsignedInt
-  city_id              Int                  @db.UnsignedInt
-  location_id          Int?                 @db.UnsignedInt
-  hospital_id          Int?                 @db.UnsignedInt
-  speciality_logo      String?              @db.VarChar(500)
+  id                   Int                   @id @default(autoincrement()) @db.UnsignedInt
+  speciality_id        Int                   @db.UnsignedInt
+  sub_speciality_name  String                @db.VarChar(255)
+  sub_speciality_title String?               @db.VarChar(255)
+  seo_url              String                @unique(map: "uq_treatments_seo_url") @db.VarChar(255)
+  meta_title           String?               @db.VarChar(255)
+  meta_description     String?               @db.Text
+  meta_keyword         String?               @db.VarChar(500)
+  language_id          Int                   @db.UnsignedInt
+  city_id              Int                   @db.UnsignedInt
+  location_id          Int?                  @db.UnsignedInt
+  // LEGACY mirror of `treatment_hospitals` (first assigned hospital, or NULL) - kept in sync for one release; the junction table is the source of truth.
+  hospital_id          Int?                  @db.UnsignedInt
+  speciality_logo      String?               @db.VarChar(500)
   // Compact listing-card icon — independent of `speciality_logo` (the detail-page hero). NULL = default card icon, never the hero; never inherited from `global_treatments.card_icon`.
-  card_icon            String?              @db.VarChar(500)
-  short_description    String?              @db.Text
-  keywords_for_doctors String?              @db.VarChar(500)
-  status               treatments_status    @default(active)
-  ai_content_generator Boolean              @default(false)
-  description          String?              @db.LongText
+  card_icon            String?               @db.VarChar(500)
+  // Hero / banner image of the detail page (an /uploads path or an https URL). Independent of `content_images` and `card_icon`.
+  hero_image           String?               @db.VarChar(500)
+  // Ordered images shown inside the page CONTENT (JSON array of /uploads paths or https URLs). Never shown in the hero.
+  content_images       Json?
+  short_description    String?               @db.Text
+  keywords_for_doctors String?               @db.VarChar(500)
+  status               treatments_status     @default(active)
+  ai_content_generator Boolean               @default(false)
+  description          String?               @db.LongText
   // Optional link to this treatment's city-independent "global" concept —
   // same nullable, admin-set-only, never-auto-matched rule as
   // `specialities.global_speciality_id`.
-  global_treatment_id  Int?                 @db.UnsignedInt
-  created_at           DateTime             @default(now()) @db.Timestamp(0)
-  updated_at           DateTime             @default(now()) @db.Timestamp(0)
+  global_treatment_id  Int?                  @db.UnsignedInt
+  created_at           DateTime              @default(now()) @db.Timestamp(0)
+  updated_at           DateTime              @default(now()) @db.Timestamp(0)
   treatment_faqs       treatment_faqs[]
   treatment_symptoms   treatment_symptoms[]
   treatment_sections   treatment_sections[]
-  cities               cities               @relation(fields: [city_id], references: [id], map: "fk_treatments_city")
-  hospitals            hospitals?           @relation(fields: [hospital_id], references: [id], onDelete: Restrict, map: "fk_treatments_hospital")
-  languages            languages            @relation(fields: [language_id], references: [id], map: "fk_treatments_language")
-  locations            locations?           @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "fk_treatments_location")
-  specialities         specialities         @relation(fields: [speciality_id], references: [id], map: "fk_treatments_speciality")
-  global_treatments    global_treatments?   @relation(fields: [global_treatment_id], references: [id], onDelete: SetNull, map: "fk_treatments_global_treatment")
+  treatment_hospitals  treatment_hospitals[]
+  cities               cities                @relation(fields: [city_id], references: [id], map: "fk_treatments_city")
+  hospitals            hospitals?            @relation(fields: [hospital_id], references: [id], onDelete: Restrict, map: "fk_treatments_hospital")
+  languages            languages             @relation(fields: [language_id], references: [id], map: "fk_treatments_language")
+  locations            locations?            @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "fk_treatments_location")
+  specialities         specialities          @relation(fields: [speciality_id], references: [id], map: "fk_treatments_speciality")
+  global_treatments    global_treatments?    @relation(fields: [global_treatment_id], references: [id], onDelete: SetNull, map: "fk_treatments_global_treatment")
 
   @@index([city_id], map: "idx_treatments_city_id")
   @@index([hospital_id], map: "idx_treatments_hospital_id")
@@ -1655,6 +1707,30 @@ enum pages_footer_placement {
   company
   legal
   hidden
+}
+
+/// Homepage Management CMS: one row per version ("draft" = unpublished edits, "published" = what the
+/// public homepage renders). No row = the built-in defaults (the original hardcoded homepage).
+/// `content` holds { wordmark, hero, sections[] } — validated by validators/homepage-settings.validator.ts.
+model homepage_settings {
+  id              Int                       @id @default(autoincrement()) @db.UnsignedInt
+  version         homepage_settings_version @unique(map: "uq_homepage_settings_version")
+  seo_title       String?                   @db.VarChar(255)
+  seo_description String?                   @db.VarChar(500)
+  seo_keywords    String?                   @db.VarChar(500)
+  // The Banners row used as the nationwide hero background. NULL = the original automatic pick.
+  hero_banner_id  Int?                      @db.UnsignedInt
+  content         Json
+  created_at      DateTime                  @default(now()) @db.Timestamp(0)
+  updated_at      DateTime                  @default(now()) @db.Timestamp(0)
+  banners         banners?                  @relation(fields: [hero_banner_id], references: [id], onDelete: SetNull, map: "fk_homepage_settings_banner")
+
+  @@index([hero_banner_id], map: "idx_homepage_settings_banner")
+}
+
+enum homepage_settings_version {
+  draft
+  published
 }
 
 enum page_sections_section_type {

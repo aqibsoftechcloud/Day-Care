@@ -34,10 +34,33 @@ export function GlobalTreatmentViewDialog({ globalTreatment, onClose }: GlobalTr
           heading: "Content",
           rows: [
             {
-              label: "Image",
-              value: globalTreatment.image ? (
-                // eslint-disable-next-line @next/next/no-img-element -- small preview of the stored uploaded image.
-                <img src={globalTreatment.image} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              label: "Hero / Banner Image",
+              value: globalTreatment.hero_image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={globalTreatment.hero_image} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              ) : (
+                "—"
+              ),
+            },
+            {
+              label: "Content Images",
+              value:
+                globalTreatment.content_images.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {globalTreatment.content_images.map((src) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                      <img key={src} src={src} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+                    ))}
+                  </div>
+                ) : (
+                  "—"
+                ),
+            },
+            {
+              label: "Icon",
+              value: globalTreatment.card_icon ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={globalTreatment.card_icon} alt="" className="size-12 rounded-md border border-border object-contain" />
               ) : (
                 "—"
               ),

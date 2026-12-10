@@ -56,6 +56,6 @@ export const DEFAULT_CONTACT_PAGE_SETTINGS: ContactPageSettings = {
   form_position: "right",
   show_form_heading: false,
   meta_title: "Contact Us",
-  meta_description: "Contact the Day Care Surgeries team. Request a free consultation and our care team will call you back.",
+  meta_description: "Contact the MediyaHealth team. Request a free consultation and our care team will call you back.",
   meta_keyword: "",
 };

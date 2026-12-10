@@ -27,7 +27,7 @@ export function TreatmentContentBlock({ title, html, headingId, imageUrl }: Trea
       </h2>
       {imageUrl && (
         <div className="relative mt-5 h-64 w-full max-w-225 overflow-hidden rounded-lg bg-(--public-primary)/5 sm:h-80">
-          <Image src={imageUrl} alt="" fill sizes="(min-width: 768px) 900px, 90vw" className="object-contain" />
+          <Image src={imageUrl} alt="" fill sizes="(min-width: 768px) 900px, 90vw" className="object-cover object-center sm:object-contain" />
         </div>
       )}
       <SafeHtml className="rte-content mt-5 max-w-225" html={html} />

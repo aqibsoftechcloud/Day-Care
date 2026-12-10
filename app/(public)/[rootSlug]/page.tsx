@@ -5,17 +5,8 @@ import { getGenericPageUrl } from "@/lib/public/urls";
 import { buildPublicMetadata } from "@/lib/public/seo";
 import { PublicHeader } from "@/components/public/layout/PublicHeader";
 import { PublicFooter } from "@/components/public/layout/PublicFooter";
-import { HeroBanner } from "@/components/public/home/HeroBanner";
-import { TrustStatsSection } from "@/components/public/home/TrustStatsSection";
-import { SpecializedCareSection } from "@/components/public/home/SpecializedCareSection";
-import { HospitalsSection } from "@/components/public/home/HospitalsSection";
-import { DoctorsSection } from "@/components/public/home/DoctorsSection";
-import { WhyChooseDcsSection } from "@/components/public/home/WhyChooseDcsSection";
-import { ReviewsSection } from "@/components/public/home/ReviewsSection";
-import { BlogsSection } from "@/components/public/home/BlogsSection";
-import { HomepageConsultationSection } from "@/components/public/home/HomepageConsultationSection";
-import { OurLocationsSection } from "@/components/public/home/OurLocationsSection";
-import { FAQSection } from "@/components/public/home/FAQSection";
+import { HomepageSections } from "@/components/public/home/HomepageSections";
+import { getPublishedHomepageSettings } from "@/lib/public/homepage-settings";
 import { GenericPageBody } from "@/components/public/pages/GenericPageBody";
 import { PublicBreadcrumb } from "@/components/public/shared/PublicBreadcrumb";
 
@@ -54,6 +45,8 @@ export default async function RootSlugPageRoute({ params }: RootSlugPageProps) {
 
   // Resolve currentCityId based on whether resolution is a city or a city-linked page
   const isCity = resolution.type === "city";
+  // Only city homepages render the homepage sections; generic pages skip the settings read entirely.
+  const homepageSettings = isCity ? await getPublishedHomepageSettings() : null;
   const currentCityId = isCity
     ? resolution.data.id
     : resolution.data.city_id ?? null;
@@ -64,27 +57,10 @@ export default async function RootSlugPageRoute({ params }: RootSlugPageProps) {
       <PublicHeader currentCityId={currentCityId} />
       <main>
         {isCity ? (
-          <>
-            <HeroBanner
-              currentCityId={resolution.data.id}
-              cityName={resolution.data.city_name}
-              transparentOverHero={false}
-            />
-            <TrustStatsSection currentCityId={resolution.data.id} />
-            <SpecializedCareSection currentCityId={resolution.data.id} />
-            <HospitalsSection
-              currentCityId={resolution.data.id}
-              cityName={resolution.data.city_name}
-              citySeoUrl={resolution.data.seo_url}
-            />
-            <DoctorsSection currentCityId={resolution.data.id} />
-            <WhyChooseDcsSection currentCityId={resolution.data.id} />
-            <ReviewsSection />
-            <BlogsSection currentCityId={resolution.data.id} />
-            <HomepageConsultationSection />
-            <OurLocationsSection />
-            <FAQSection />
-          </>
+          <HomepageSections
+            settings={homepageSettings!}
+            city={{ id: resolution.data.id, name: resolution.data.city_name, seoUrl: resolution.data.seo_url }}
+          />
         ) : (
           <>
             <PublicBreadcrumb

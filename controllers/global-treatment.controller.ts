@@ -23,53 +23,24 @@ import {
   getGlobalTreatments,
   GlobalSeoUrlCollisionError,
   GlobalSpecialityNotFoundError,
-  GlobalTreatmentImageInput,
   GlobalTreatmentNotFoundError,
   updateGlobalTreatment,
 } from "@/services/global-treatment.service";
 
 const GLOBAL_TREATMENT_UPLOAD_FIELDS = [
-  { name: "image", maxCount: 1 },
+  { name: "hero_image", maxCount: 1 },
   { name: "card_icon", maxCount: 1 },
 ];
 
-function toImageInput(
-  files: Record<string, Express.Multer.File[]>,
-  fieldName: "image" | "card_icon" = "image"
-): GlobalTreatmentImageInput | undefined {
-  const file = files[fieldName]?.[0];
+import { resolveHeroImageField } from "@/lib/upload/hero-image-field";
+import type { ImageOrUrlInput } from "@/lib/storage/image-input";
 
-  if (!file) {
-    return undefined;
-  }
-
-  return { buffer: file.buffer, mimeType: file.mimetype };
-}
-
-/**
- * Resolves the three possible states for an update's image — mirrors
- * controllers/speciality.controller.ts's resolveImageInput() exactly:
- * - a new file was uploaded -> replace
- * - the "image" text field was sent as an empty string (multipart has no
- *   native null) -> explicit clear (admin clicked "Remove")
- * - neither -> undefined, meaning "leave the existing image untouched"
- */
-function resolveImageInput(
+/** Icon states (file | https URL | "" = remove | absent = untouched) — same resolver as the hero, a different field. */
+function resolveCardIconInput(
   fields: Record<string, string>,
-  files: Record<string, Express.Multer.File[]>,
-  fieldName: "image" | "card_icon" = "image"
-): GlobalTreatmentImageInput | null | undefined {
-  const file = toImageInput(files, fieldName);
-
-  if (file) {
-    return file;
-  }
-
-  if (fields[fieldName] === "") {
-    return null;
-  }
-
-  return undefined;
+  files: Record<string, Express.Multer.File[]>
+): ImageOrUrlInput | null | undefined {
+  return resolveHeroImageField(fields, files, "card_icon");
 }
 
 function handleError(error: unknown) {
@@ -138,8 +109,8 @@ export async function createGlobalTreatmentHandler(request: NextRequest) {
     await requirePermission("global-treatments", "create");
     const { fields, files } = await parseMultipartFields(request, GLOBAL_TREATMENT_UPLOAD_FIELDS);
     const data = createGlobalTreatmentSchema.parse(fields);
-    const image = toImageInput(files);
-    const cardIcon = toImageInput(files, "card_icon");
+    const image = resolveHeroImageField(fields, files, "hero_image") ?? undefined;
+    const cardIcon = resolveCardIconInput(fields, files) ?? undefined;
 
     const globalTreatment = await createGlobalTreatment(data, image, cardIcon);
 
@@ -167,8 +138,9 @@ export async function updateGlobalTreatmentHandler(request: NextRequest, params:
     const { id } = globalTreatmentIdParamSchema.parse(params);
     const { fields, files } = await parseMultipartFields(request, GLOBAL_TREATMENT_UPLOAD_FIELDS);
     const data = updateGlobalTreatmentSchema.parse(fields);
-    const image = resolveImageInput(fields, files);
-    const cardIcon = resolveImageInput(fields, files, "card_icon");
+    // The hero image may be a file, an https URL, "" (= remove) or absent; the card icon stays file-only.
+    const image = resolveHeroImageField(fields, files, "hero_image");
+    const cardIcon = resolveCardIconInput(fields, files);
 
     if (Object.keys(data).length === 0 && image === undefined && cardIcon === undefined) {
       return NextResponse.json(

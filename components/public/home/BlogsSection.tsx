@@ -1,10 +1,14 @@
 import { getHomepageBlogs } from "@/lib/public/homepage";
 import { SectionHeader } from "@/components/public/shared/SectionHeader";
 import { BlogsCarousel } from "./BlogsCarousel";
+import { applyCityToken } from "@/lib/public/homepage-settings";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 
 type BlogsSectionProps = {
   /** The already-resolved city id from the root resolver (`null` on the nationwide `/` homepage) — never re-derived here. */
   currentCityId: number | null;
+  cityName?: string | null;
+  content: HomepageSectionOf<"blogs">;
 };
 
 /**
@@ -29,8 +33,8 @@ type BlogsSectionProps = {
  * every other homepage section's listing page, and out of this task's
  * explicit scope to build.
  */
-export async function BlogsSection({ currentCityId }: BlogsSectionProps) {
-  const blogs = await getHomepageBlogs(currentCityId);
+export async function BlogsSection({ currentCityId, cityName = null, content }: BlogsSectionProps) {
+  const blogs = await getHomepageBlogs(currentCityId, content.limit ?? undefined);
 
   if (blogs.length === 0) {
     return null;
@@ -39,10 +43,10 @@ export async function BlogsSection({ currentCityId }: BlogsSectionProps) {
   return (
     <section aria-labelledby="blogs-heading" className="public-container py-16 sm:py-20 lg:py-24">
       <SectionHeader
-        eyebrow="Medical Insights"
-        title="Latest from Day Care Surgeries"
+        eyebrow={applyCityToken(content.eyebrow, cityName)}
+        title={applyCityToken(content.title, cityName)}
         headingId="blogs-heading"
-        description="Helpful information about treatments, procedures, recovery and healthcare."
+        description={applyCityToken(content.description, cityName) || undefined}
       />
 
       <div className="mt-10 sm:mt-12">

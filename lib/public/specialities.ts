@@ -29,6 +29,7 @@ import {
 } from "@/lib/public/urls";
 import { toHospitalImageUrl, toLocalImageUrl, stripHtmlToPlainText, splitHtmlToParagraphs } from "@/lib/public/homepage";
 import type { HomepageBlog, HomepageDoctor } from "@/lib/public/homepage";
+import { toHeroImageSrc } from "@/lib/hero-image";
 
 /**
  * Public data layer for Specialities — both the
@@ -137,14 +138,18 @@ export type PublicSpecialityDetail = {
   citySeoUrl: string;
   cityId: number;
   cityName: string;
-  imageUrl: string | null;
+  /** Hero / banner image ONLY (`hero_image`). Never the icon or a content image. */
+  heroImageUrl: string | null;
+  /** Content images (`content_images`), in order — rendered inside the page content, never in the hero. */
+  contentImages: string[];
   shortDescription: string | null;
   /** `description` rich HTML, pre-split into plain-text paragraphs — never raw HTML, no sanitizer exists in this project. */
   description: string[];
   symptoms: PublicSpecialitySymptom[];
   treatments: PublicSpecialityTreatmentCard[];
   doctors: HomepageDoctor[];
-  hospital: PublicSpecialityHospital | null;
+  /** Every ACTIVE hospital this speciality is offered at (`speciality_hospitals`), in a stable order. Empty = none. */
+  hospitals: PublicSpecialityHospital[];
   whyChooseUs: PublicSpecialityWhyChooseUs;
   faqs: PublicSpecialityFaq[];
   testimonials: PublicSpecialityTestimonial[];
@@ -215,7 +220,7 @@ export async function resolvePublicSpeciality(citySeoUrl: string, specialitySeoU
     return { status: "wrong-city", canonicalCitySeoUrl: speciality.city.seo_url, canonicalSeoUrl: speciality.seo_url };
   }
 
-  const [symptomRows, realTreatmentRows, sections, faqRows, linkedTestimonials, blogRows, hospital, doctorRows, relatedRows] =
+  const [symptomRows, realTreatmentRows, sections, faqRows, linkedTestimonials, blogRows, hospitalRows, doctorRows, relatedRows] =
     await Promise.all([
       getSpecialitySymptoms({ speciality_id: speciality.id, status: "active" }),
       getTreatments({ speciality_id: speciality.id, status: "active" }),
@@ -236,7 +241,8 @@ export async function resolvePublicSpeciality(citySeoUrl: string, specialitySeoU
             related_global_speciality_id: speciality.global_speciality_id,
           })
         : Promise.resolve([]),
-      speciality.hospital && speciality.hospital.status === "active" ? getHospitalById(speciality.hospital.id) : null,
+      // Every assigned hospital that is active (many-to-many) — inactive ones are skipped, never shown.
+      Promise.all(speciality.hospitals.filter((assigned) => assigned.status === "active").map((assigned) => getHospitalById(assigned.id))),
       speciality.doctorSpeciality
         ? getDoctorsByDoctorSpeciality(speciality.doctorSpeciality.id, speciality.city_id)
         : Promise.resolve([]),
@@ -258,7 +264,7 @@ export async function resolvePublicSpeciality(citySeoUrl: string, specialitySeoU
     id: treatment.id,
     href: getTreatmentUrl(treatment.city.seo_url, treatment.seo_url),
     name: treatment.sub_speciality_title?.trim() || treatment.sub_speciality_name,
-    imageUrl: toLocalImageUrl(treatment.card_icon),
+    imageUrl: toHeroImageSrc(treatment.card_icon),
     shortDescription: treatment.short_description?.trim() || null,
   }));
 
@@ -347,24 +353,23 @@ export async function resolvePublicSpeciality(citySeoUrl: string, specialitySeoU
     citySeoUrl: speciality.city.seo_url,
     cityId: speciality.city.id,
     cityName: speciality.city.city_name,
-    imageUrl: toLocalImageUrl(speciality.speciality_logo),
+    heroImageUrl: toHeroImageSrc(speciality.hero_image),
+    contentImages: speciality.content_images,
     shortDescription: speciality.short_description?.trim() || null,
     description: speciality.description ? splitHtmlToParagraphs(speciality.description) : [],
     symptoms,
     treatments,
     doctors,
-    hospital: hospital
-      ? {
-          id: hospital.id,
-          name: hospital.hospital_name,
-          href: getHospitalUrl(hospital.cities.seo_url, hospital.seo_url),
-          imageUrl: toHospitalImageUrl(hospital.hospital_image),
-          address: hospital.address?.trim() || null,
-          cityName: hospital.cities.city_name,
-          googleReviews: hospital.google_reviews != null ? hospital.google_reviews.toString() : null,
-          phoneNumber: hospital.phone_number?.trim() || null,
-        }
-      : null,
+    hospitals: hospitalRows.map((hospital) => ({
+      id: hospital.id,
+      name: hospital.hospital_name,
+      href: getHospitalUrl(hospital.cities.seo_url, hospital.seo_url),
+      imageUrl: toHospitalImageUrl(hospital.hospital_image),
+      address: hospital.address?.trim() || null,
+      cityName: hospital.cities.city_name,
+      googleReviews: hospital.google_reviews != null ? hospital.google_reviews.toString() : null,
+      phoneNumber: hospital.phone_number?.trim() || null,
+    })),
     whyChooseUs,
     faqs,
     testimonials,
@@ -432,8 +437,8 @@ export async function resolvePublicSpecialityListing(page: number): Promise<Publ
     seoUrl: row.seo_url,
     href: getGlobalSpecialityUrl(row.seo_url),
     shortDescription: row.short_description?.trim() || null,
-    // Listing card shows the hero image, falling back to the card icon, then the card's default icon. Homepage cards use their own resolver (lib/public/homepage.ts) and are unaffected.
-    imageUrl: toLocalImageUrl(row.image) ?? toLocalImageUrl(row.card_icon),
+    // Listing cards show the Speciality Icon (`card_icon`) ONLY — never the hero or a content image — else the card's default icon.
+    imageUrl: toHeroImageSrc(row.card_icon),
   }));
 
   return {
@@ -464,6 +469,6 @@ export async function resolvePublicCitySpecialityCards(cityId: number): Promise<
       seoUrl: row.seo_url,
       href: getSpecialityUrl(row.city.seo_url, row.seo_url),
       shortDescription: row.short_description?.trim() || null,
-      imageUrl: toLocalImageUrl(row.speciality_logo) ?? toLocalImageUrl(row.card_icon),
+      imageUrl: toHeroImageSrc(row.card_icon),
     }));
 }

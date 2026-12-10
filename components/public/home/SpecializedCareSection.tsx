@@ -1,10 +1,12 @@
 import { getHomepageSpecializedCare } from "@/lib/public/homepage";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 import { getPublicCities } from "@/lib/public/cities";
 import { SpecializedCareTabs } from "./SpecializedCareTabs";
 
 type SpecializedCareSectionProps = {
   /** The already-resolved city id from the root resolver (`null` on the nationwide `/` homepage) — never re-derived here. */
   currentCityId: number | null;
+  content: HomepageSectionOf<"specialized_care">;
 };
 
 /**
@@ -15,9 +17,9 @@ type SpecializedCareSectionProps = {
  * adjacent to the grid it controls). Renders nothing at all when every
  * list is empty — never an empty section shell with nothing inside it.
  */
-export async function SpecializedCareSection({ currentCityId }: SpecializedCareSectionProps) {
+export async function SpecializedCareSection({ currentCityId, content }: SpecializedCareSectionProps) {
   const [{ specialities, treatments }, cities] = await Promise.all([
-    getHomepageSpecializedCare(currentCityId),
+    getHomepageSpecializedCare(currentCityId, content.limit ?? undefined),
     currentCityId !== null ? getPublicCities() : Promise.resolve([]),
   ]);
   // The "View All" cards link to this city's own listings; null (nationwide homepage) keeps the global ones.
@@ -29,7 +31,14 @@ export async function SpecializedCareSection({ currentCityId }: SpecializedCareS
 
   return (
     <section aria-labelledby="specialized-care-heading" className="public-container py-10 sm:py-12 lg:py-16">
-      <SpecializedCareTabs specialities={specialities} treatments={treatments} citySeoUrl={citySeoUrl} />
+      <SpecializedCareTabs
+        specialities={specialities}
+        treatments={treatments}
+        citySeoUrl={citySeoUrl}
+        heading={content.title}
+        description={content.description}
+        tabLabels={{ specialities: content.tab_specialities, treatments: content.tab_treatments }}
+      />
     </section>
   );
 }

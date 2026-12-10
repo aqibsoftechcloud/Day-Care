@@ -26,7 +26,7 @@ export function SpecialityListingPage({ listing }: SpecialityListingPageProps) {
       <PublicBreadcrumb className="mb-4" items={[{ label: "Home", href: "/" }, { label: "Specialities" }]} />
       <h1 className="text-2xl font-black tracking-tight text-(--public-primary) sm:text-3xl">Specialities</h1>
       <p className="mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
-        Explore clinical specialities offered across Day Care Surgeries.
+        Explore clinical specialities offered across MediyaHealth.
       </p>
 
       {items.length > 0 ? (

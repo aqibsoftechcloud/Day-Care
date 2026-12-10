@@ -168,6 +168,7 @@ export const NAV_ITEMS: NavEntry[] = [
     label: "Website Content",
     icon: PanelsTopLeft,
     children: [
+      { label: "Homepage Management", href: "/dcs-panel/homepage", permission: "homepage-management.view" },
       { label: "Homepage Icons", href: "/dcs-panel/homepage-icons", permission: "homepage-icons.view" },
     ],
   },

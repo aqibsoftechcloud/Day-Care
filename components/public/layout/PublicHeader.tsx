@@ -16,6 +16,8 @@ import { SecondaryNavBar } from "@/components/public/layout/SecondaryNavBar";
 import { PublicMobileHeader } from "@/components/public/layout/PublicMobileHeader";
 import { HeaderBrandBarChrome } from "@/components/public/layout/HeaderBrandBarChrome";
 import { HeaderVisibilityProvider } from "@/components/public/layout/HeaderVisibilityContext";
+import { getPublishedHomepageSettings } from "@/lib/public/homepage-settings";
+import type { HomepageWordmark } from "@/types/homepage-settings";
 
 type PublicHeaderProps = {
   currentCityId: number | null;
@@ -28,11 +30,17 @@ type PublicHeaderProps = {
    * `[data-hero-sentinel]` marker existing in the DOM.
    */
   transparentOverHero?: boolean;
+  /** Header wordmark override — only the admin homepage preview passes this (to show the draft). Everywhere else the live one from Homepage Management is used. */
+  wordmark?: HomepageWordmark;
 };
 
-export async function PublicHeader({ currentCityId, transparentOverHero = false }: PublicHeaderProps) {
-  // 1. Fetch cities
-  const cities = await getPublicCities();
+export async function PublicHeader({ currentCityId, transparentOverHero = false, wordmark: wordmarkOverride }: PublicHeaderProps) {
+  // 1. Fetch cities (and the CMS-managed wordmark — the one live homepage-settings read, cached per request)
+  const [cities, homepageSettings] = await Promise.all([
+    getPublicCities(),
+    wordmarkOverride ? Promise.resolve(null) : getPublishedHomepageSettings(),
+  ]);
+  const wordmark = wordmarkOverride ?? homepageSettings!.wordmark;
   const currentCity = cities.find((city) => city.id === currentCityId) ?? null;
   const currentCitySeoUrl = currentCity?.seoUrl ?? null;
 
@@ -119,7 +127,7 @@ export async function PublicHeader({ currentCityId, transparentOverHero = false 
                   href="/"
                   className="flex items-center font-black tracking-tight text-xl sm:text-2xl text-(--color-header-text) focus-visible:outline-none"
                 >
-                  DAY CARE <span className="text-(--color-header-active) ml-1.5">SURGERIES</span>
+                  {wordmark.primary}<span className="text-(--color-header-active)">{wordmark.accent}</span>
                 </Link>
               </div>
 
@@ -159,6 +167,7 @@ export async function PublicHeader({ currentCityId, transparentOverHero = false 
           specialities={row2Specialities}
           navLinks={navLinks}
           hospitalsHref={hospitalsHref}
+          wordmark={wordmark}
         />
       </HeaderVisibilityProvider>
     </header>

@@ -1,4 +1,6 @@
 import { AppointmentLeadForm } from "@/components/public/home/AppointmentLeadForm";
+import { applyCityToken } from "@/lib/public/homepage-settings";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 
 /**
  * A second, later conversion point — same two-column dark-navy pattern
@@ -12,18 +14,22 @@ import { AppointmentLeadForm } from "@/components/public/home/AppointmentLeadFor
  * different content/configuration (see `AppointmentLeadForm`'s own doc
  * comment: it takes no props and is centrally admin-managed).
  */
-export function HomepageConsultationSection() {
+type HomepageConsultationSectionProps = {
+  cityName?: string | null;
+  content: HomepageSectionOf<"final_cta">;
+};
+
+export function HomepageConsultationSection({ cityName = null, content }: HomepageConsultationSectionProps) {
   return (
     <section aria-labelledby="consultation-heading" className="bg-(--color-hero-background)">
       <div className="public-container grid gap-10 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <div>
           <h2 id="consultation-heading" className="text-3xl font-black tracking-tight text-(--color-hero-heading) sm:text-4xl">
-            Ready to Take the Next Step?
+            {applyCityToken(content.title, cityName)}
           </h2>
-          <p className="mt-4 max-w-lg text-base text-white/70 sm:text-lg">
-            Tell us a little about what you need, and our care team will follow up to help you find the right
-            specialist and hospital.
-          </p>
+          {content.description && (
+            <p className="mt-4 max-w-lg text-base text-white/70 sm:text-lg">{applyCityToken(content.description, cityName)}</p>
+          )}
         </div>
 
         <div id="homepage-consultation-form" className="mx-auto w-full max-w-md scroll-mt-24 lg:mx-0">

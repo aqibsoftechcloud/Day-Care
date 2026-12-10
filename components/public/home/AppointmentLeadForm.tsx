@@ -31,6 +31,21 @@ function SelectChevron() {
   );
 }
 
+/**
+ * A native placeholder can't colour part of its text, so the visible placeholder is this overlay: the configured
+ * placeholder in the normal muted grey followed by a red "*" for a required field. Purely visual (aria-hidden,
+ * non-interactive); the field keeps its accessible name from the visually-hidden label, and validation is untouched.
+ */
+function PlaceholderHint({ text, required, className }: { text: string; required: boolean; className: string }) {
+  return (
+    <span aria-hidden="true" className={cn("pointer-events-none absolute min-w-0 text-muted-foreground", className)}>
+      {/* The text truncates; the asterisk never does, so a long placeholder in a narrow field still shows it. */}
+      <span className="truncate">{text.replace(/\s*\*\s*$/, "")}</span>
+      {required && <span className="ml-0.5 shrink-0 text-destructive">*</span>}
+    </span>
+  );
+}
+
 type AppointmentLeadFormProps = {
   /**
    * Presentation only — never changes fields, validation or submission.
@@ -194,12 +209,14 @@ export function AppointmentLeadForm({
       "aria-describedby": error ? `${fieldId}-error` : undefined,
       disabled: isPending,
     } as const;
+    // Visually hidden (the placeholder carries the name and the red "*"), but still the field's accessible label.
     const label = (
-      <FieldLabel htmlFor={fieldId}>
+      <FieldLabel htmlFor={fieldId} className="sr-only">
         {field.label}
-        {field.required && <span className="text-destructive" aria-hidden="true"> *</span>}
       </FieldLabel>
     );
+    const empty = !(values[field.key] ?? "");
+    const hintText = field.placeholder || field.label;
     const errorNode = <FieldError id={`${fieldId}-error`} errors={[error ? { message: error } : undefined]} />;
 
     if (field.type === "checkbox") {
@@ -239,7 +256,7 @@ export function AppointmentLeadForm({
             {...common}
             value={values[field.key] ?? ""}
             onChange={(e) => setValue(field.key, e.target.value)}
-            className={cn(SELECT_CLASS_NAME, contact && "bg-white")}
+            className={cn(SELECT_CLASS_NAME, contact && "bg-white", empty && "text-transparent [&>option]:text-slate-900")}
           >
             <option value="">{field.placeholder || `Select ${field.label.toLowerCase()}`}</option>
             {selectOptions.map((option) => (
@@ -248,6 +265,13 @@ export function AppointmentLeadForm({
               </option>
             ))}
           </select>
+          {empty && (
+            <PlaceholderHint
+              text={field.placeholder || `Select ${field.label.toLowerCase()}`}
+              required={field.required}
+              className="inset-y-0 left-3 right-9 flex items-center text-sm"
+            />
+          )}
           <SelectChevron />
           </div>
           {field.key === "city" && settings.show_popular_cities && settings.popular_city_ids.length > 0 && (
@@ -285,15 +309,17 @@ export function AppointmentLeadForm({
       return (
         <Field key={field.key} data-invalid={!!error || undefined}>
           {label}
-          <Textarea
-            {...common}
-            value={values[field.key] ?? ""}
-            onChange={(e) => setValue(field.key, e.target.value)}
-            placeholder={field.placeholder}
-            maxLength={1000}
-            rows={contact ? 5 : 3}
-            className={cn(contact && "bg-white")}
-          />
+          <div className="relative">
+            <Textarea
+              {...common}
+              value={values[field.key] ?? ""}
+              onChange={(e) => setValue(field.key, e.target.value)}
+              maxLength={1000}
+              rows={contact ? 5 : 3}
+              className={cn(contact && "bg-white")}
+            />
+            {empty && <PlaceholderHint text={hintText} required={field.required} className="left-2.5 right-2.5 top-2 flex text-base md:text-sm" />}
+          </div>
           {errorNode}
         </Field>
       );
@@ -321,16 +347,18 @@ export function AppointmentLeadForm({
             </select>
             <SelectChevron />
             </div>
-            <Input
-              {...common}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel-national"
-              value={values[field.key] ?? ""}
-              onChange={(e) => setValue(field.key, e.target.value)}
-              placeholder={field.placeholder}
-              className={cn("h-10", contact && "bg-white")}
-            />
+            <div className="relative min-w-0 flex-1">
+              <Input
+                {...common}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel-national"
+                value={values[field.key] ?? ""}
+                onChange={(e) => setValue(field.key, e.target.value)}
+                className={cn("h-10", contact && "bg-white")}
+              />
+              {empty && <PlaceholderHint text={hintText} required={field.required} className="inset-y-0 left-2.5 right-2.5 flex items-center text-sm" />}
+            </div>
           </div>
           {errorNode}
         </Field>
@@ -340,16 +368,18 @@ export function AppointmentLeadForm({
     return (
       <Field key={field.key} data-invalid={!!error || undefined}>
         {label}
-        <Input
-          {...common}
-          type={field.type === "email" ? "email" : "text"}
-          autoComplete={field.key === "full_name" ? "name" : field.type === "email" ? "email" : "off"}
-          value={values[field.key] ?? ""}
-          onChange={(e) => setValue(field.key, e.target.value)}
-          placeholder={field.placeholder}
-          maxLength={field.key === "full_name" ? 150 : 255}
-          className={cn("h-10", contact && "bg-white")}
-        />
+        <div className="relative">
+          <Input
+            {...common}
+            type={field.type === "email" ? "email" : "text"}
+            autoComplete={field.key === "full_name" ? "name" : field.type === "email" ? "email" : "off"}
+            value={values[field.key] ?? ""}
+            onChange={(e) => setValue(field.key, e.target.value)}
+            maxLength={field.key === "full_name" ? 150 : 255}
+            className={cn("h-10", contact && "bg-white")}
+          />
+          {empty && <PlaceholderHint text={hintText} required={field.required} className="inset-y-0 left-2.5 right-2.5 flex items-center text-base md:text-sm" />}
+        </div>
         {errorNode}
       </Field>
     );
@@ -375,7 +405,7 @@ export function AppointmentLeadForm({
         <p className="mt-1 text-sm text-white/70">{settings.form_description}</p>
       </div>}
 
-      <form ref={formRef} onSubmit={handleSubmit} noValidate className={cn("flex flex-col", contact ? "gap-4" : "gap-3 p-5")}>
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className={cn("flex flex-col", contact ? "gap-3" : "gap-2.5 p-4")}>
         {formMessage && (
           <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {formMessage}

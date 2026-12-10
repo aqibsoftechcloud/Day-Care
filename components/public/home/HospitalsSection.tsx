@@ -1,8 +1,11 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { getHomepageHospitals } from "@/lib/public/homepage";
 import { resolvePublicHospitalListing } from "@/lib/public/hospitals";
 import { getHospitalsNationwideUrl, getHospitalsUrl } from "@/lib/public/urls";
+import { applyCityToken, resolveHomepageLink } from "@/lib/public/homepage-settings";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 import { HospitalCarousel } from "./HospitalCarousel";
 
 type HospitalsSectionProps = {
@@ -12,10 +15,8 @@ type HospitalsSectionProps = {
   cityName: string | null;
   /** The same city row's `seo_url` — needed now that `getHospitalsUrl` is city-scoped (`/{citySeoUrl}/hospitals`). `null` exactly when `cityName` is `null`. */
   citySeoUrl: string | null;
+  content: HomepageSectionOf<"hospitals">;
 };
-
-/** Structural, non-quantified value points only — the `hospitals` model has no feature/accreditation/count columns to back a specific claim (NABH, 24/7, ratings counts, etc.), so none is invented here. */
-const VALUE_POINTS = ["Associated Hospitals", "Specialist Facilities", "Quality Care"];
 
 /**
  * Server Component: fetches active hospitals once and hands them, as a
@@ -30,18 +31,20 @@ const VALUE_POINTS = ["Associated Hospitals", "Specialist Facilities", "Quality 
  * there are genuinely zero active hospitals to show — never an empty
  * navy shell, and never a duplicated card to "fill" the carousel.
  */
-export async function HospitalsSection({ currentCityId, cityName, citySeoUrl }: HospitalsSectionProps) {
+export async function HospitalsSection({ currentCityId, cityName, citySeoUrl, content }: HospitalsSectionProps) {
   const isCityScoped = Boolean(cityName && citySeoUrl);
   const hospitals = isCityScoped
-    ? await getHomepageHospitals(currentCityId)
-    : (await resolvePublicHospitalListing(1)).items;
+    ? await getHomepageHospitals(currentCityId, content.limit ?? undefined)
+    : (await resolvePublicHospitalListing(1)).items.slice(0, content.limit ?? undefined);
 
   if (hospitals.length === 0) {
     return null;
   }
 
-  const eyebrow = isCityScoped ? `Hospitals in ${cityName}` : "Our Hospital Network";
-  const exploreHref = isCityScoped ? getHospitalsUrl(citySeoUrl as string) : getHospitalsNationwideUrl();
+  const eyebrow = isCityScoped ? applyCityToken(content.city_eyebrow, cityName) : content.eyebrow;
+  const exploreHref =
+    resolveHomepageLink(content.cta_url, { cityId: currentCityId, citySeoUrl }) ??
+    (isCityScoped ? getHospitalsUrl(citySeoUrl as string) : getHospitalsNationwideUrl());
 
   return (
     <section aria-labelledby="hospitals-heading" className="relative w-full overflow-x-clip bg-(--public-primary)">
@@ -55,30 +58,37 @@ export async function HospitalsSection({ currentCityId, cityName, citySeoUrl }: 
               id="hospitals-heading"
               className="mt-3 text-3xl leading-tight font-black tracking-tight text-white sm:text-4xl"
             >
-              Hospitals You Can
-              <br />
-              Count On
+              {applyCityToken(content.title, cityName)
+                .split("\n")
+                .map((line, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && <br />}
+                    {line}
+                  </Fragment>
+                ))}
             </h2>
 
-            <p className="mt-4 max-w-md text-base text-white/70">
-              Explore hospitals associated with Day Care Surgeries and access care closer to you.
-            </p>
+            {content.description && (
+              <p className="mt-4 max-w-md text-base text-white/70">{applyCityToken(content.description, cityName)}</p>
+            )}
 
-            <ul className="mt-7 flex flex-col gap-3">
-              {VALUE_POINTS.map((point) => (
-                <li key={point} className="flex items-center gap-2.5 text-sm font-medium text-white/90">
-                  <CheckCircle2 className="size-5 shrink-0 text-(--public-accent)" aria-hidden="true" />
-                  {point}
-                </li>
-              ))}
-            </ul>
+            {content.bullets.length > 0 && (
+              <ul className="mt-7 flex flex-col gap-3">
+                {content.bullets.map((point) => (
+                  <li key={point} className="flex items-center gap-2.5 text-sm font-medium text-white/90">
+                    <CheckCircle2 className="size-5 shrink-0 text-(--public-accent)" aria-hidden="true" />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div className="mt-8">
               <Link
                 href={exploreHref}
                 className="group inline-flex items-center gap-2 rounded-lg bg-(--public-accent) px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-(--public-accent)/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-(--public-primary)"
               >
-                Explore All Hospitals
+                {content.cta_label}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
               </Link>
             </div>

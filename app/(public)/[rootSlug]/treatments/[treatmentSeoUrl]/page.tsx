@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: TreatmentPageProps): Promise<
     title: detail.metaTitle?.trim() || detail.name,
     description: detail.metaDescription?.trim() || detail.shortDescription || undefined,
     canonicalPath: getTreatmentUrl(detail.citySeoUrl, treatmentSeoUrl),
-    imageUrl: detail.imageUrl ?? undefined,
+    imageUrl: detail.heroImageUrl ?? undefined,
   });
 }
 

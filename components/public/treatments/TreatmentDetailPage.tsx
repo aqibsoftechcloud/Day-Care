@@ -205,7 +205,7 @@ function TreatmentSectionDispatcher({ section, detail }: { section: PublicTreatm
     case "hospital":
       return (
         <div className="bg-white">
-          <TreatmentHospital treatmentName={detail.name} hospital={detail.hospital} />
+          <TreatmentHospital treatmentName={detail.name} hospitals={detail.hospitals} />
         </div>
       );
     case "preparation_recovery":

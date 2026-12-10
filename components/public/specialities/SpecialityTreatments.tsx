@@ -51,6 +51,7 @@ export function SpecialityTreatments({ detail }: SpecialityTreatmentsProps) {
                   alt=""
                   fill
                   sizes="96px"
+                  unoptimized={treatment.imageUrl.startsWith("https://")}
                   className="object-contain p-2 transition-transform duration-500 ease-out group-hover:scale-105"
                 />
               ) : (

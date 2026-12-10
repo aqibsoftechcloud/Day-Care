@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { storageProvider } from "@/lib/storage";
+import { storeImageInput, type ImageOrUrlInput } from "@/lib/storage/image-input";
+
 import type {
   CreateBannerInput,
   UpdateBannerInput,
@@ -29,8 +31,9 @@ export class BannerImageRequiredError extends Error {
 export type BannerImageInput = { buffer: Buffer; mimeType: string };
 
 export type BannerFilesInput = {
-  banner_image?: BannerImageInput;
-  mobile_banner_image?: BannerImageInput;
+  banner_image?: ImageOrUrlInput;
+  /** A file or URL replaces it; `null` removes it (the desktop image is then used on mobile). */
+  mobile_banner_image?: ImageOrUrlInput | null;
 };
 
 const BANNER_UPLOAD_FOLDER = "banners";
@@ -69,13 +72,13 @@ export async function createBanner(
     throw new BannerImageRequiredError();
   }
 
-  const bannerImagePath = await storageProvider.upload(
+  const bannerImagePath = await storeImageInput(
     files.banner_image,
     BANNER_UPLOAD_FOLDER
   );
 
   const mobileBannerImagePath = files.mobile_banner_image
-    ? await storageProvider.upload(files.mobile_banner_image, BANNER_UPLOAD_FOLDER)
+    ? await storeImageInput(files.mobile_banner_image, BANNER_UPLOAD_FOLDER)
     : null;
 
   return prisma.banners.create({
@@ -105,7 +108,7 @@ export async function updateBanner(
   } = { ...data, updated_at: new Date() };
 
   if (files.banner_image) {
-    updateData.banner_image = await storageProvider.upload(
+    updateData.banner_image = await storeImageInput(
       files.banner_image,
       BANNER_UPLOAD_FOLDER
     );
@@ -115,11 +118,10 @@ export async function updateBanner(
       .catch((error) => console.error("Failed to delete old banner image:", error));
   }
 
-  if (files.mobile_banner_image) {
-    updateData.mobile_banner_image = await storageProvider.upload(
-      files.mobile_banner_image,
-      BANNER_UPLOAD_FOLDER
-    );
+  if (files.mobile_banner_image !== undefined) {
+    updateData.mobile_banner_image = files.mobile_banner_image
+      ? await storeImageInput(files.mobile_banner_image, BANNER_UPLOAD_FOLDER)
+      : null;
 
     if (current.mobile_banner_image) {
       await storageProvider

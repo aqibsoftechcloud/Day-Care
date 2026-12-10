@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { appendHeroImage, type HeroImageInput } from "./hero-image";
 import type {
   CreateGlobalSpecialityInput,
   GlobalSpeciality,
@@ -30,7 +31,7 @@ export function getGlobalSpeciality(id: number) {
 }
 
 /** Builds the multipart body the actual controller expects — `image` is a real file, never JSON. No city/hospital/location/doctor-speciality fields — a global speciality is city-independent by design. */
-function toGlobalSpecialityFormData(data: CreateGlobalSpecialityInput | UpdateGlobalSpecialityInput, image?: File | null, cardIcon?: File | null): FormData {
+function toGlobalSpecialityFormData(data: CreateGlobalSpecialityInput | UpdateGlobalSpecialityInput, image?: HeroImageInput, cardIcon?: HeroImageInput): FormData {
   const formData = new FormData();
   if (data.speciality_name !== undefined) formData.append("speciality_name", data.speciality_name);
   if (data.speciality_title) formData.append("speciality_title", data.speciality_title);
@@ -41,29 +42,21 @@ function toGlobalSpecialityFormData(data: CreateGlobalSpecialityInput | UpdateGl
   if (data.meta_description) formData.append("meta_description", data.meta_description);
   if (data.meta_keyword) formData.append("meta_keyword", data.meta_keyword);
   if (data.status) formData.append("status", data.status);
-  if (image) {
-    formData.append("image", image);
-  } else if (image === null) {
-    // Explicit clear sentinel the controller's resolveImageInput() checks for.
-    formData.append("image", "");
-  }
+  if (data.content_images !== undefined) formData.append("content_images", JSON.stringify(data.content_images));
+  appendHeroImage(formData, "hero_image", image);
 
-  if (cardIcon) {
-    formData.append("card_icon", cardIcon);
-  } else if (cardIcon === null) {
-    formData.append("card_icon", "");
-  }
+  appendHeroImage(formData, "card_icon", cardIcon);
   return formData;
 }
 
-export function createGlobalSpeciality(data: CreateGlobalSpecialityInput, image?: File | null, cardIcon?: File | null) {
+export function createGlobalSpeciality(data: CreateGlobalSpecialityInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<GlobalSpecialityResponse>("/api/global-specialities", {
     method: "POST",
     body: toGlobalSpecialityFormData(data, image, cardIcon),
   });
 }
 
-export function updateGlobalSpeciality(id: number, data: UpdateGlobalSpecialityInput, image?: File | null, cardIcon?: File | null) {
+export function updateGlobalSpeciality(id: number, data: UpdateGlobalSpecialityInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<GlobalSpecialityResponse>(`/api/global-specialities/${id}`, {
     method: "PUT",
     body: toGlobalSpecialityFormData(data, image, cardIcon),

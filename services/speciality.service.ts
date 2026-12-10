@@ -1,6 +1,19 @@
 import { prisma } from "@/lib/prisma";
 import { sanitizeHtmlFields } from "@/lib/sanitize-html.server";
 import { storageProvider } from "@/lib/storage";
+import { parseContentImages } from "@/lib/entity-images";
+import { deleteUploadIfUnreferenced } from "@/lib/storage/referenced-images";
+import { isUrlImageInput, storeImageInput, type ImageOrUrlInput } from "@/lib/storage/image-input";
+
+import {
+  createAssignments,
+  HospitalCityMismatchError,
+  HospitalNotFoundError,
+  legacyHospitalId,
+  replaceAssignments,
+  resolveRequestedHospitalIds,
+  validateHospitalAssignment,
+} from "@/services/hospital-assignment.service";
 import { UnsupportedFileTypeError } from "@/lib/upload";
 import type {
   CreateSpecialityInput,
@@ -46,12 +59,8 @@ export class LocationNotFoundError extends Error {
   }
 }
 
-export class HospitalNotFoundError extends Error {
-  constructor(hospitalId: number) {
-    super(`Hospital with id ${hospitalId} not found`);
-    this.name = "HospitalNotFoundError";
-  }
-}
+// Shared with the treatment service (services/hospital-assignment.service.ts) so one controller check covers both.
+export { HospitalNotFoundError, HospitalCityMismatchError };
 
 export class ParentSpecialityNotFoundError extends Error {
   constructor(parentId: number) {
@@ -110,7 +119,8 @@ const specialitySelect = {
   city_id: true,
   location_id: true,
   hospital_id: true,
-  speciality_logo: true,
+  hero_image: true,
+  content_images: true,
   card_icon: true,
   short_description: true,
   parent_speciality_id: true,
@@ -140,6 +150,23 @@ const specialitySelect = {
       status: true,
       cities: { select: { seo_url: true } },
     },
+  },
+  // Every hospital this speciality is offered at (the source of truth; `hospital`/`hospital_id` above are the legacy
+  // single-hospital mirror). Ordered by hospital id so the list is stable.
+  speciality_hospitals: {
+    select: {
+      hospitals: {
+        select: {
+          id: true,
+          hospital_name: true,
+          seo_url: true,
+          status: true,
+          city_id: true,
+          cities: { select: { seo_url: true } },
+        },
+      },
+    },
+    orderBy: { hospital_id: "asc" },
   },
   specialities: {
     select: {
@@ -174,7 +201,8 @@ type SpecialityRecord = {
   city_id: number;
   location_id: number | null;
   hospital_id: number | null;
-  speciality_logo: string | null;
+  hero_image: string | null;
+  content_images: unknown;
   card_icon: string | null;
   short_description: string | null;
   parent_speciality_id: number | null;
@@ -193,6 +221,16 @@ type SpecialityRecord = {
     status: string;
     cities: { seo_url: string };
   } | null;
+  speciality_hospitals: {
+    hospitals: {
+      id: number;
+      hospital_name: string;
+      seo_url: string;
+      status: string;
+      city_id: number;
+      cities: { seo_url: string };
+    };
+  }[];
   specialities: {
     id: number;
     speciality_name: string;
@@ -205,13 +243,19 @@ type SpecialityRecord = {
 };
 
 function toSafeSpeciality(speciality: SpecialityRecord) {
-  const { cities, locations, hospitals, specialities, doctor_specialities, ...rest } = speciality;
+  const { cities, locations, hospitals, speciality_hospitals, specialities, doctor_specialities, content_images, ...rest } = speciality;
+  const assignedHospitals = speciality_hospitals.map((row) => row.hospitals);
 
   return {
     ...rest,
+    content_images: parseContentImages(content_images),
     city: cities,
     location: locations,
+    // Backward compatible: `hospital_id` / `hospital` stay (the legacy single-hospital mirror); `hospital_ids` /
+    // `hospitals` are the full many-to-many assignment.
     hospital: hospitals,
+    hospital_ids: assignedHospitals.map((hospital) => hospital.id),
+    hospitals: assignedHospitals,
     parent: specialities,
     doctorSpeciality: doctor_specialities,
   };
@@ -222,16 +266,6 @@ async function ensureCityExists(cityId: number) {
 
   if (!city) {
     throw new CityNotFoundError(cityId);
-  }
-}
-
-async function ensureHospitalExists(hospitalId: number) {
-  const hospital = await prisma.hospitals.findUnique({
-    where: { id: hospitalId },
-  });
-
-  if (!hospital) {
-    throw new HospitalNotFoundError(hospitalId);
   }
 }
 
@@ -340,8 +374,9 @@ export async function getSpecialities(filter?: ListSpecialitiesQuery) {
       ...(filter?.location_id !== undefined
         ? { location_id: filter.location_id }
         : {}),
+      // Many-to-many: every speciality offered at this hospital (not just the legacy single `hospital_id`).
       ...(filter?.hospital_id !== undefined
-        ? { hospital_id: filter.hospital_id }
+        ? { speciality_hospitals: { some: { hospital_id: filter.hospital_id } } }
         : {}),
       ...(filter?.parent_speciality_id !== undefined
         ? { parent_speciality_id: filter.parent_speciality_id }
@@ -388,15 +423,17 @@ export async function getSpecialityBySeoUrl(seoUrl: string) {
 
 export async function createSpeciality(
   input: CreateSpecialityInput,
-  image?: SpecialityImageInput,
-  cardIcon?: SpecialityImageInput
+  image?: ImageOrUrlInput,
+  cardIcon?: ImageOrUrlInput
 ) {
-  const data = sanitizeHtmlFields(input, ["description"]);
+  const { hospital_ids: _requestedIds, hospital_id: _legacyId, ...data } = sanitizeHtmlFields(input, ["description"]);
+  void _requestedIds;
+  void _legacyId;
   await ensureCityExists(data.city_id);
 
-  if (data.hospital_id != null) {
-    await ensureHospitalExists(data.hospital_id);
-  }
+  // Hospitals: `hospital_ids` (or the legacy single `hospital_id`); each must exist and belong to the speciality's city.
+  const hospitalIds = resolveRequestedHospitalIds(input) ?? [];
+  await validateHospitalAssignment(hospitalIds, data.city_id);
 
   if (data.location_id != null) {
     await ensureLocationBelongsToCity(data.location_id, data.city_id);
@@ -414,16 +451,16 @@ export async function createSpeciality(
     await ensureGlobalSpecialityExists(data.global_speciality_id);
   }
 
-  if (image) {
+  if (image && !isUrlImageInput(image)) {
     ensureValidSpecialityLogo(image);
   }
 
   const imagePath = image
-    ? await storageProvider.upload(image, SPECIALITY_LOGO_UPLOAD_FOLDER)
+    ? await storeImageInput(image, SPECIALITY_LOGO_UPLOAD_FOLDER)
     : null;
 
   const cardIconPath = cardIcon
-    ? await storageProvider.upload(cardIcon, SPECIALITY_LOGO_UPLOAD_FOLDER).catch(async (error) => {
+    ? await storeImageInput(cardIcon, SPECIALITY_LOGO_UPLOAD_FOLDER).catch(async (error) => {
         if (imagePath) await storageProvider.delete(imagePath).catch(() => undefined);
         throw error;
       })
@@ -431,7 +468,13 @@ export async function createSpeciality(
 
   try {
     const speciality = await prisma.specialities.create({
-      data: { ...data, speciality_logo: imagePath, card_icon: cardIconPath },
+      data: {
+        ...data,
+        hero_image: imagePath,
+        card_icon: cardIconPath,
+        hospital_id: legacyHospitalId(hospitalIds, null),
+        speciality_hospitals: createAssignments(hospitalIds),
+      },
       select: specialitySelect,
     });
 
@@ -462,11 +505,16 @@ export async function createSpeciality(
 export async function updateSpeciality(
   id: number,
   input: UpdateSpecialityInput,
-  image?: SpecialityImageInput | null,
-  cardIcon?: SpecialityImageInput | null
+  image?: ImageOrUrlInput | null,
+  cardIcon?: ImageOrUrlInput | null
 ) {
-  const data = sanitizeHtmlFields(input, ["description"]);
-  const current = await prisma.specialities.findUnique({ where: { id } });
+  const { hospital_ids: _requestedIds, hospital_id: _legacyId, ...data } = sanitizeHtmlFields(input, ["description"]);
+  void _requestedIds;
+  void _legacyId;
+  const current = await prisma.specialities.findUnique({
+    where: { id },
+    include: { speciality_hospitals: { select: { hospital_id: true } } },
+  });
 
   if (!current) {
     throw new SpecialityNotFoundError(id);
@@ -476,12 +524,16 @@ export async function updateSpeciality(
     await ensureCityExists(data.city_id);
   }
 
-  if (data.hospital_id !== undefined && data.hospital_id !== null) {
-    await ensureHospitalExists(data.hospital_id);
-  }
-
   const effectiveCityId =
     data.city_id !== undefined ? data.city_id : current.city_id;
+
+  // Hospitals: replace the whole set when `hospital_ids` (or the legacy `hospital_id`) is sent. If only the city
+  // changes, the existing assignments are re-validated against the new city.
+  const requestedHospitalIds = resolveRequestedHospitalIds(input);
+  const effectiveHospitalIds = requestedHospitalIds ?? current.speciality_hospitals.map((row) => row.hospital_id);
+  if (requestedHospitalIds !== undefined || effectiveCityId !== current.city_id) {
+    await validateHospitalAssignment(effectiveHospitalIds, effectiveCityId);
+  }
 
   if (data.location_id !== undefined) {
     // location_id explicitly supplied (a number, or null to clear it)
@@ -513,8 +565,8 @@ export async function updateSpeciality(
   if (image === null) {
     newLogoPath = null;
   } else if (image) {
-    ensureValidSpecialityLogo(image);
-    newLogoPath = await storageProvider.upload(image, SPECIALITY_LOGO_UPLOAD_FOLDER);
+    if (!isUrlImageInput(image)) ensureValidSpecialityLogo(image);
+    newLogoPath = await storeImageInput(image, SPECIALITY_LOGO_UPLOAD_FOLDER);
   }
 
   // card_icon is this speciality's OWN column - independent of the hero logo above.
@@ -524,7 +576,7 @@ export async function updateSpeciality(
     newCardIconPath = null;
   } else if (cardIcon) {
     try {
-      newCardIconPath = await storageProvider.upload(cardIcon, SPECIALITY_LOGO_UPLOAD_FOLDER);
+      newCardIconPath = await storeImageInput(cardIcon, SPECIALITY_LOGO_UPLOAD_FOLDER);
     } catch (error) {
       if (newLogoPath) await storageProvider.delete(newLogoPath).catch(() => undefined);
       throw error;
@@ -536,23 +588,27 @@ export async function updateSpeciality(
       where: { id },
       data: {
         ...data,
-        ...(newLogoPath !== undefined ? { speciality_logo: newLogoPath } : {}),
+        ...(requestedHospitalIds !== undefined
+          ? {
+              hospital_id: legacyHospitalId(requestedHospitalIds, current.hospital_id),
+              speciality_hospitals: replaceAssignments(requestedHospitalIds),
+            }
+          : {}),
+        ...(newLogoPath !== undefined ? { hero_image: newLogoPath } : {}),
         ...(newCardIconPath !== undefined ? { card_icon: newCardIconPath } : {}),
         updated_at: new Date(),
       },
       select: specialitySelect,
     });
 
-    if (newLogoPath !== undefined && current.speciality_logo) {
-      await storageProvider
-        .delete(current.speciality_logo)
-        .catch((error) => console.error("Failed to delete old speciality logo:", error));
-    }
-
-    if (newCardIconPath !== undefined && current.card_icon) {
-      await storageProvider
-        .delete(current.card_icon)
-        .catch((error) => console.error("Failed to delete old speciality card icon:", error));
+    // Files are removed only when no image field (hero, content, icon, or the legacy column) still uses them.
+    if (newLogoPath !== undefined) await deleteUploadIfUnreferenced(current.hero_image);
+    if (newCardIconPath !== undefined) await deleteUploadIfUnreferenced(current.card_icon);
+    if (data.content_images !== undefined) {
+      const kept = new Set(data.content_images);
+      for (const old of parseContentImages(current.content_images)) {
+        if (!kept.has(old)) await deleteUploadIfUnreferenced(old);
+      }
     }
 
     return toSafeSpeciality(speciality);

@@ -7,25 +7,28 @@ type SpecialityHospitalProps = {
 };
 
 /**
- * The one hospital genuinely linked to this speciality
- * (`specialities.hospital_id`) — reuses the exact `HospitalCard` the
- * homepage's Hospitals section already renders, not a new card design.
- * A single card in a constrained-width column rather than a carousel:
- * there is at most one hospital here, so an Embla carousel would have
- * nothing to carousel through. Renders nothing when no hospital is
- * linked (or the linked one is inactive).
+ * Every active hospital this speciality is offered at (`speciality_hospitals`, many-to-many) — reuses the exact
+ * `HospitalCard` the homepage's Hospitals section already renders, in the same responsive grid the hospital listing
+ * uses, so one hospital is a normal single grid cell and several simply flow into more cells. Renders nothing when no
+ * (active) hospital is assigned.
  */
 export function SpecialityHospital({ detail }: SpecialityHospitalProps) {
-  if (!detail.hospital) {
+  if (detail.hospitals.length === 0) {
     return null;
   }
 
   return (
     <section aria-labelledby="speciality-hospital-heading" className="public-container py-16 sm:py-20">
-      <SectionHeader eyebrow="Hospital" title={`Where ${detail.name} is available`} headingId="speciality-hospital-heading" />
+      <SectionHeader
+        eyebrow={detail.hospitals.length > 1 ? "Hospitals" : "Hospital"}
+        title={`Where ${detail.name} is available`}
+        headingId="speciality-hospital-heading"
+      />
 
-      <div className="mt-10 max-w-sm sm:mt-12">
-        <HospitalCard hospital={detail.hospital} />
+      <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
+        {detail.hospitals.map((hospital) => (
+          <HospitalCard key={hospital.id} hospital={hospital} />
+        ))}
       </div>
     </section>
   );

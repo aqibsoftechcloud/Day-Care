@@ -8,8 +8,9 @@ import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormDialog } from "@/components/admin/FormDialog";
 import { FormFieldGrid } from "@/components/admin/FormFieldGrid";
-import { FileUploadArea } from "@/components/admin/FileUploadArea";
-import { TreatmentImageField } from "@/components/admin/TreatmentImageField";
+import { HeroImageField, heroImageError, heroImageSubmitValue, initialHeroImageState, type HeroImageFieldState } from "@/components/admin/HeroImageField";
+import { ContentImagesField } from "@/components/admin/ContentImagesField";
+import { uploadSpecialitySectionImage } from "@/lib/api/speciality-sections";
 import { LoadingButton } from "@/components/admin/LoadingButton";
 import { RichTextEditor } from "@/components/admin/editor/RichTextEditor";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ import { createSpecialityFaq, deleteSpecialityFaq, listSpecialityFaqs, updateSpe
 import { listCities } from "@/lib/api/cities";
 import { listLocations } from "@/lib/api/locations";
 import { listHospitals } from "@/lib/api/hospitals";
+import { SearchableMultiSelect } from "@/components/admin/SearchableMultiSelect";
 import { listDoctorSpecialities } from "@/lib/api/doctor-specialities";
 import { generateSpecialityContent } from "@/lib/api/ai-generation";
 import { notify } from "@/lib/toast";
@@ -47,11 +49,8 @@ import { doctorSpecialityOptionsKeys } from "@/components/admin/doctors/queries"
 import type { Speciality } from "@/types/speciality";
 
 const NO_LOCATION_VALUE = "none";
-const NO_HOSPITAL_VALUE = "none";
 const NO_PARENT_VALUE = "none";
 const NO_DOCTOR_SPECIALITY_VALUE = "none";
-const LOGO_ACCEPT = "image/jpeg,image/png,image/webp";
-const LOGO_HINT = "JPG, PNG or WEBP, up to 5MB";
 type TabValue = "basic" | "content" | "faqs" | "seo";
 
 // Mirrors validators/speciality.validator.ts's createSpecialitySchema —
@@ -66,7 +65,6 @@ const specialityFormSchema = z.object({
   meta_keyword: z.string().trim().max(500, "Meta keyword is too long").optional(),
   city_id: z.string().min(1, "City is required"),
   location_id: z.string(),
-  hospital_id: z.string(),
   short_description: z.string().trim().optional(),
   parent_speciality_id: z.string(),
   doctor_speciality_id: z.string(),
@@ -205,7 +203,7 @@ function SpecialityForm({
 
   const cities = citiesQuery.data?.cities ?? [];
   const allLocations = useMemo(() => locationsQuery.data?.locations ?? [], [locationsQuery.data]);
-  const hospitals = hospitalsQuery.data?.hospitals ?? [];
+  const hospitals = useMemo(() => hospitalsQuery.data?.hospitals ?? [], [hospitalsQuery.data]);
   const doctorSpecialities = doctorSpecialitiesQuery.data?.doctorSpecialities ?? [];
   // A speciality can't be its own parent — excluded here as basic client-side
   // sanity; the backend still authoritatively rejects cycles.
@@ -233,7 +231,6 @@ function SpecialityForm({
       meta_keyword: initialSpeciality?.meta_keyword ?? "",
       city_id: initialSpeciality ? String(initialSpeciality.city_id) : "",
       location_id: initialSpeciality?.location_id ? String(initialSpeciality.location_id) : NO_LOCATION_VALUE,
-      hospital_id: initialSpeciality?.hospital_id ? String(initialSpeciality.hospital_id) : NO_HOSPITAL_VALUE,
       short_description: initialSpeciality?.short_description ?? "",
       parent_speciality_id: initialSpeciality?.parent_speciality_id
         ? String(initialSpeciality.parent_speciality_id)
@@ -249,13 +246,26 @@ function SpecialityForm({
   });
 
   const selectedCityId = watch("city_id");
+  // Hospitals this speciality is offered at (many-to-many). Existing assignments load from `hospital_ids`; the legacy
+  // single `hospital_id` is the fallback for a response that predates it.
+  const [hospitalIds, setHospitalIds] = useState<number[]>(
+    () => initialSpeciality?.hospital_ids ?? (initialSpeciality?.hospital_id ? [initialSpeciality.hospital_id] : [])
+  );
+  // Only hospitals of the selected city can be assigned (the server enforces the same rule).
+  const hospitalOptions = useMemo(
+    () =>
+      hospitals
+        .filter((hospital) => String(hospital.city_id) === selectedCityId)
+        .map((hospital) => ({ value: hospital.id, label: hospital.hospital_name })),
+    [hospitals, selectedCityId]
+  );
   const aiContentGeneratorEnabled = watch("ai_content_generator");
   const specialityNameValue = watch("speciality_name");
 
-  const [logoFiles, setLogoFiles] = useState<File[]>([]);
-  const [logoRemoved, setLogoRemoved] = useState(false);
-  const [cardIconFiles, setCardIconFiles] = useState<File[]>([]);
-  const [cardIconRemoved, setCardIconRemoved] = useState(false);
+  // Three INDEPENDENT image fields — separate state, separate API fields, separate database columns.
+  const [heroState, setHeroState] = useState<HeroImageFieldState>(() => initialHeroImageState(liveSpeciality?.hero_image));
+  const [contentImages, setContentImages] = useState<string[]>(() => liveSpeciality?.content_images ?? []);
+  const [iconState, setIconState] = useState<HeroImageFieldState>(() => initialHeroImageState(liveSpeciality?.card_icon));
 
   const [faqs, setFaqs] = useState<SpecialityFaqDraft[]>([]);
   const [originalFaqIds, setOriginalFaqIds] = useState<number[]>([]);
@@ -345,7 +355,7 @@ function SpecialityForm({
         meta_keyword: values.meta_keyword ? values.meta_keyword : null,
         city_id: Number(values.city_id),
         location_id: values.location_id === NO_LOCATION_VALUE ? null : Number(values.location_id),
-        hospital_id: values.hospital_id === NO_HOSPITAL_VALUE ? null : Number(values.hospital_id),
+        hospital_ids: hospitalIds,
         short_description: values.short_description ? values.short_description : null,
         parent_speciality_id: values.parent_speciality_id === NO_PARENT_VALUE ? null : Number(values.parent_speciality_id),
         doctor_speciality_id:
@@ -364,9 +374,15 @@ function SpecialityForm({
         status: values.status,
         ai_content_generator: values.ai_content_generator,
         description: values.description ? values.description : null,
+        content_images: contentImages,
       };
-      const image = logoFiles.length > 0 ? logoFiles[0] : logoRemoved ? null : undefined;
-      const cardIcon = cardIconFiles.length > 0 ? cardIconFiles[0] : cardIconRemoved ? null : undefined;
+      const heroProblem = heroImageError(heroState, liveSpeciality?.hero_image);
+      if (heroProblem) throw new ApiError(400, heroProblem);
+      const iconProblem = heroImageError(iconState, liveSpeciality?.card_icon);
+      if (iconProblem) throw new ApiError(400, iconProblem);
+      // File (upload), string (external URL), null (remove) or undefined (unchanged) — one value per image type.
+      const image = heroImageSubmitValue(heroState, liveSpeciality?.hero_image);
+      const cardIcon = heroImageSubmitValue(iconState, liveSpeciality?.card_icon);
       const result = liveSpeciality
         ? await updateSpeciality(liveSpeciality.id, payload, image, cardIcon)
         : await createSpeciality(payload, image, cardIcon);
@@ -511,6 +527,9 @@ function SpecialityForm({
                         onValueChange={(value) => {
                           field.onChange(value);
                           setValue("location_id", NO_LOCATION_VALUE);
+                          // Hospitals belong to one city: drop any assigned hospital that isn't in the newly chosen city.
+                          const allowed = new Set(hospitals.filter((hospital) => String(hospital.city_id) === value).map((hospital) => hospital.id));
+                          setHospitalIds((current) => current.filter((id) => allowed.has(id)));
                         }}
                         disabled={citiesQuery.isLoading}
                       >
@@ -554,30 +573,20 @@ function SpecialityForm({
                   <FieldError errors={[errors.location_id]} />
                 </Field>
 
-                <Field data-invalid={!!errors.hospital_id || undefined}>
-                  <FieldLabel htmlFor="speciality-hospital">
-                    Hospital <span className="text-muted-foreground">(optional)</span>
+                <Field>
+                  <FieldLabel>
+                    Hospitals <span className="text-muted-foreground">(optional)</span>
                   </FieldLabel>
-                  <Controller
-                    name="hospital_id"
-                    control={control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange} disabled={hospitalsQuery.isLoading}>
-                        <SelectTrigger id="speciality-hospital" className="w-full">
-                          <SelectValue placeholder={hospitalsQuery.isLoading ? "Loading…" : "Select a hospital"} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NO_HOSPITAL_VALUE}>None</SelectItem>
-                          {hospitals.map((hospital) => (
-                            <SelectItem key={hospital.id} value={String(hospital.id)}>
-                              {hospital.hospital_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
+                  <SearchableMultiSelect
+                    options={hospitalOptions}
+                    selected={hospitalIds}
+                    onChange={setHospitalIds}
+                    placeholder={selectedCityId ? "Search and select hospitals..." : "Select a city first"}
+                    searchPlaceholder="Search hospitals..."
+                    emptyText="No hospitals in this city."
+                    loading={hospitalsQuery.isLoading}
+                    disabled={!selectedCityId}
                   />
-                  <FieldError errors={[errors.hospital_id]} />
                 </Field>
 
                 <Field data-invalid={!!errors.doctor_speciality_id || undefined}>
@@ -679,54 +688,36 @@ function SpecialityForm({
                   </div>
                 </Field>
 
-                <Field className="sm:col-span-2">
-                  <FieldLabel>
-                    Speciality Logo <span className="text-muted-foreground">(optional)</span>
-                  </FieldLabel>
-                  {liveSpeciality?.speciality_logo && !logoRemoved && logoFiles.length === 0 && (
-                    <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- small preview of the currently stored image. */}
-                      <img
-                        src={liveSpeciality.speciality_logo}
-                        alt=""
-                        className="size-10 shrink-0 rounded-md border border-border object-contain"
-                      />
-                      <span className="flex-1 text-body-sm text-muted-foreground">Current logo — upload a new file to replace it.</span>
-                      <button
-                        type="button"
-                        onClick={() => setLogoRemoved(true)}
-                        disabled={mutation.isPending}
-                        className="shrink-0 text-body-sm font-medium text-destructive hover:underline disabled:pointer-events-none disabled:opacity-50"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                  <FileUploadArea
-                    files={logoFiles}
-                    onFilesChange={(files) => {
-                      setLogoFiles(files);
-                      if (files.length > 0) setLogoRemoved(false);
-                    }}
-                    accept={LOGO_ACCEPT}
-                    hint={LOGO_HINT}
+                <div className="sm:col-span-2 flex flex-col gap-6 border-t border-border pt-5">
+                  <HeroImageField
+                    id="speciality-hero-image"
+                    label="Hero / Banner Image"
+                    description="The full-width banner at the very top of this speciality's page. It is not shown in the page content or on listing cards."
+                    current={liveSpeciality?.hero_image}
+                    state={heroState}
+                    onChange={setHeroState}
                     disabled={mutation.isPending}
                   />
-                </Field>
 
-                <TreatmentImageField
-                  label="Speciality Card Icon"
-                  description="Small square icon or transparent image shown on speciality listing cards. If empty, a default icon is used — the hero image is never used here."
-                  currentUrl={liveSpeciality?.card_icon}
-                  files={cardIconFiles}
-                  onFilesChange={(files) => {
-                    setCardIconFiles(files);
-                    if (files.length > 0) setCardIconRemoved(false);
-                  }}
-                  removed={cardIconRemoved}
-                  onRemove={() => setCardIconRemoved(true)}
-                  disabled={mutation.isPending}
-                />
+                  <ContentImagesField
+                    id="speciality-content-images"
+                    value={contentImages}
+                    onChange={setContentImages}
+                    upload={async (file) => (await uploadSpecialitySectionImage(file)).path}
+                    disabled={mutation.isPending}
+                  />
+
+                  <HeroImageField
+                    id="speciality-icon"
+                    label="Speciality Icon"
+                    description="Small icon shown on speciality listing cards and menus. If empty, a default icon is used — the hero and content images are never used here."
+                    guidance="icon"
+                    current={liveSpeciality?.card_icon}
+                    state={iconState}
+                    onChange={setIconState}
+                    disabled={mutation.isPending}
+                  />
+                </div>
               </FormFieldGrid>
             </FieldSet>
 

@@ -41,7 +41,7 @@ export async function generateMetadata({ searchParams }: DoctorsPageProps): Prom
 
   const metadata = buildPublicMetadata({
     title: page > 1 ? `Find the Right Doctor for Your Care — Page ${page}` : "Find the Right Doctor for Your Care",
-    description: "Browse experienced doctors and specialists across every Day Care Surgeries location.",
+    description: "Browse experienced doctors and specialists across every MediyaHealth location.",
     // Filtered/searched/paginated views are variations of the same listing,
     // not distinct content — canonical always points at the plain base
     // listing, same "never contradict what's actually unique content"

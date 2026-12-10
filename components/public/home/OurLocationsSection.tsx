@@ -5,6 +5,8 @@ import { getHomepageTrustStats } from "@/lib/public/homepage";
 import { getCachedLocationIconComponents } from "@/lib/public/homepage-icons";
 import { SectionHeader } from "@/components/public/shared/SectionHeader";
 import { HomepageIconGlyph } from "./HomepageIconGlyph";
+import { applyCityToken } from "@/lib/public/homepage-settings";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 
 /**
  * "Our Locations" — real active cities only (`getPublicCities()`, the
@@ -24,7 +26,12 @@ import { HomepageIconGlyph } from "./HomepageIconGlyph";
  * this task, this renders as a clean location-card list instead — the
  * map asset itself is a reported gap, not something worked around here.
  */
-export async function OurLocationsSection() {
+type OurLocationsSectionProps = {
+  cityName?: string | null;
+  content: HomepageSectionOf<"locations">;
+};
+
+export async function OurLocationsSection({ cityName = null, content }: OurLocationsSectionProps) {
   const cities = await getPublicCities();
 
   if (cities.length === 0) {
@@ -44,10 +51,10 @@ export async function OurLocationsSection() {
   return (
     <section aria-labelledby="locations-heading" className="public-container py-16 sm:py-20 lg:py-24">
       <SectionHeader
-        eyebrow="Our Locations"
-        title="Find Day Care Surgeries Near You"
+        eyebrow={applyCityToken(content.eyebrow, cityName)}
+        title={applyCityToken(content.title, cityName)}
         headingId="locations-heading"
-        description="We currently serve the following cities — each with its own associated hospitals, specialists, and treatments."
+        description={applyCityToken(content.description, cityName) || undefined}
         align="center"
       />
 

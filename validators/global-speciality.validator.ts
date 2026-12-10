@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contentImagesSchema } from "@/validators/content-images.validator";
 
 export const globalSpecialityStatusSchema = z.enum(["active", "inactive"]);
 
@@ -22,6 +23,8 @@ export const createGlobalSpecialitySchema = z.object({
   meta_title: z.string().trim().max(255).nullable().optional(),
   meta_description: z.string().trim().nullable().optional(),
   meta_keyword: z.string().trim().max(500).nullable().optional(),
+  // Ordered images shown inside the page content (JSON list; independent of the hero and icon images).
+  content_images: contentImagesSchema.optional(),
   status: globalSpecialityStatusSchema.optional(),
 });
 

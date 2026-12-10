@@ -27,23 +27,12 @@ import {
   updateBanner,
 } from "@/services/banner.service";
 
+import { resolveHeroImageField } from "@/lib/upload/hero-image-field";
+
 const BANNER_UPLOAD_FIELDS = [
   { name: "banner_image", maxCount: 1 },
   { name: "mobile_banner_image", maxCount: 1 },
 ];
-
-function toFileInput(
-  files: Record<string, Express.Multer.File[]>,
-  field: string
-) {
-  const file = files[field]?.[0];
-
-  if (!file) {
-    return undefined;
-  }
-
-  return { buffer: file.buffer, mimeType: file.mimetype };
-}
 
 function handleError(error: unknown) {
   const authResponse = tryHandleAuthorizationError(error);
@@ -130,9 +119,10 @@ export async function createBannerHandler(request: NextRequest) {
     );
     const data = createBannerSchema.parse(fields);
 
+    // Each image is a file or an https URL. Create: "" means "none" (the desktop image is still required).
     const fileInputs: BannerFilesInput = {
-      banner_image: toFileInput(files, "banner_image"),
-      mobile_banner_image: toFileInput(files, "mobile_banner_image"),
+      banner_image: resolveHeroImageField(fields, files, "banner_image") ?? undefined,
+      mobile_banner_image: resolveHeroImageField(fields, files, "mobile_banner_image") ?? undefined,
     };
 
     const banner = await createBanner(data, fileInputs);
@@ -168,9 +158,10 @@ export async function updateBannerHandler(
     );
     const data = updateBannerSchema.parse(fields);
 
+    // Update: the desktop image can only be replaced (never removed); the optional mobile image can also be removed ("").
     const fileInputs: BannerFilesInput = {
-      banner_image: toFileInput(files, "banner_image"),
-      mobile_banner_image: toFileInput(files, "mobile_banner_image"),
+      banner_image: resolveHeroImageField(fields, files, "banner_image") ?? undefined,
+      mobile_banner_image: resolveHeroImageField(fields, files, "mobile_banner_image"),
     };
 
     const banner = await updateBanner(id, data, fileInputs);

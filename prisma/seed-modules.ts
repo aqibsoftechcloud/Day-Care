@@ -1,5 +1,5 @@
 /**
- * Seed script for the Day Care CMS module hierarchy.
+ * Seed script for the MediyaHealth CMS module hierarchy.
  *
  * This script is intentionally NOT wired into any Prisma CLI hook (no
  * `migrations.seed` entry in prisma7.config.ts, no package.json `prisma.seed`

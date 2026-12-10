@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { appendHeroImage, type HeroImageInput } from "./hero-image";
 import type {
   CreateTreatmentInput,
   ListTreatmentsFilter,
@@ -32,7 +33,7 @@ export function getTreatment(id: number) {
 }
 
 /** Builds the multipart body the actual controller expects (parseMultipartFields) — speciality_logo is a real file, never JSON. */
-function toTreatmentFormData(data: CreateTreatmentInput | UpdateTreatmentInput, image?: File | null, cardIcon?: File | null): FormData {
+function toTreatmentFormData(data: CreateTreatmentInput | UpdateTreatmentInput, image?: HeroImageInput, cardIcon?: HeroImageInput): FormData {
   const formData = new FormData();
   if (data.speciality_id !== undefined) formData.append("speciality_id", String(data.speciality_id));
   if (data.sub_speciality_name !== undefined) formData.append("sub_speciality_name", data.sub_speciality_name);
@@ -49,6 +50,7 @@ function toTreatmentFormData(data: CreateTreatmentInput | UpdateTreatmentInput, 
   if (data.hospital_id !== undefined && data.hospital_id !== null) {
     formData.append("hospital_id", String(data.hospital_id));
   }
+  if (data.hospital_ids !== undefined) formData.append("hospital_ids", JSON.stringify(data.hospital_ids));
   if (data.short_description) formData.append("short_description", data.short_description);
   if (data.global_treatment_id !== undefined) {
     formData.append("global_treatment_id", data.global_treatment_id === null ? "" : String(data.global_treatment_id));
@@ -59,17 +61,14 @@ function toTreatmentFormData(data: CreateTreatmentInput | UpdateTreatmentInput, 
     formData.append("ai_content_generator", String(data.ai_content_generator));
   }
   if (data.description) formData.append("description", data.description);
-  if (image) formData.append("speciality_logo", image);
+  if (data.content_images !== undefined) formData.append("content_images", JSON.stringify(data.content_images));
+  appendHeroImage(formData, "hero_image", image);
   // Independent of the hero above: file = upload, null = "" clear sentinel, undefined = keep.
-  if (cardIcon) {
-    formData.append("card_icon", cardIcon);
-  } else if (cardIcon === null) {
-    formData.append("card_icon", "");
-  }
+  appendHeroImage(formData, "card_icon", cardIcon);
   return formData;
 }
 
-export function createTreatment(data: CreateTreatmentInput, image?: File | null, cardIcon?: File | null) {
+export function createTreatment(data: CreateTreatmentInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<TreatmentResponse>("/api/treatments", {
     method: "POST",
     body: toTreatmentFormData(data, image, cardIcon),
@@ -77,7 +76,7 @@ export function createTreatment(data: CreateTreatmentInput, image?: File | null,
 }
 
 /** Image is optional on update — omit it to keep the existing stored image. */
-export function updateTreatment(id: number, data: UpdateTreatmentInput, image?: File | null, cardIcon?: File | null) {
+export function updateTreatment(id: number, data: UpdateTreatmentInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<TreatmentResponse>(`/api/treatments/${id}`, {
     method: "PUT",
     body: toTreatmentFormData(data, image, cardIcon),

@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MediyaHealth
 
-## Getting Started
+MediyaHealth (production domain: https://mediyahealth.com) is a Next.js 16 App Router application with a CMS admin panel (`/dcs-panel`), a public website, and an API under `/api`. Data is stored in MySQL through Prisma 7.
 
-First, run the development server:
+## Getting started
 
 ```bash
+npm install
+npx prisma generate --config prisma7.config.ts
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Configuration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Environment variables (see `docs/security-deployment-checklist.md` for details):
 
-## Learn More
+- `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` — MySQL connection.
+- `JWT_SECRET`, `USER_ID_ENCRYPTION_KEY`, `AI_CONFIG_ENCRYPTION_KEY` — session and encryption secrets.
+- `NEXT_PUBLIC_SITE_URL` — public site origin used for canonical and Open Graph URLs. Production value: `https://mediyahealth.com`. It is inlined at **build time**, so it must be set when running `npm run build`.
+- `TRUSTED_PROXY_HOPS`, `ENABLE_HSTS` — reverse-proxy and HTTPS settings.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `npm run dev` — development server
+- `npm run build` / `npm start` — production build and server
+- `npm run lint` — ESLint
+- `npm run test:security*` — security test suites (need a running server and a non-production database)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The Postman collection for the API is in `postman/`.

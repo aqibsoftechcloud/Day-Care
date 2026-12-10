@@ -2,31 +2,19 @@ import { HospitalCard } from "@/components/public/home/HospitalCard";
 import type { PublicTreatmentDetail } from "@/lib/public/treatments";
 
 /**
- * Real `treatment.hospital_id` relationship (already existed on the
- * schema — no new FK was needed; the resolver's own `treatment.hospital`
- * is a single relation, never an array — there is no many-to-many
- * treatment/hospital join in this schema, so exactly one real card is
- * what renders today). Renders only `HospitalCard`(s) in the exact same
- * `grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3` layout
- * `HospitalListingPage.tsx` already uses for its own real multi-hospital
- * listing — reused here rather than a one-off card wrapper, so a single
- * card sizes to one normal grid cell (not full-width), and this stays
- * correct without changes if this relationship is ever extended to more
- * than one hospital. No separate standalone address or hardcoded
- * "offered at an equipped facility..." copy beside the card(s) — that's
- * the one thing this section used to render that shouldn't be here.
- * Renders nothing when no hospital is linked, or the linked one is
- * itself inactive.
+ * Every active hospital this treatment is offered at (`treatment_hospitals`, many-to-many). Renders only
+ * `HospitalCard`(s) in the exact same `grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3` layout
+ * `HospitalListingPage.tsx` already uses, so one hospital is a normal single grid cell and several simply flow into
+ * more cells. No standalone address or hardcoded copy beside the card(s). Renders nothing when no (active) hospital
+ * is assigned.
  */
 export function TreatmentHospital({
   treatmentName,
-  hospital,
+  hospitals,
 }: {
   treatmentName: string;
-  hospital: PublicTreatmentDetail["hospital"];
+  hospitals: PublicTreatmentDetail["hospitals"];
 }) {
-  const hospitals = hospital ? [hospital] : [];
-
   if (hospitals.length === 0) return null;
 
   return (

@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: CitySpecialitiesPageProps): P
 
   return buildPublicMetadata({
     title: `Specialities in ${city.city_name}`,
-    description: `Explore the clinical specialities offered by Day Care Surgeries in ${city.city_name}.`,
+    description: `Explore the clinical specialities offered by MediyaHealth in ${city.city_name}.`,
     canonicalPath: getCitySpecialitiesUrl(city.seo_url),
   });
 }
@@ -54,7 +54,7 @@ export default async function CitySpecialitiesRoute({ params }: CitySpecialities
             Specialities in {city.city_name}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
-            Explore the clinical specialities offered by Day Care Surgeries in {city.city_name}.
+            Explore the clinical specialities offered by MediyaHealth in {city.city_name}.
           </p>
 
           {specialities.length > 0 ? (

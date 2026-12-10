@@ -30,7 +30,7 @@ export function TreatmentViewDialog({ treatment, onClose }: TreatmentViewDialogP
             { label: "Language", value: treatment.language.name },
             { label: "City", value: treatment.city.city_name },
             { label: "Location", value: treatment.location ? treatment.location.area : "—" },
-            { label: "Hospital", value: treatment.hospital ? treatment.hospital.hospital_name : "—" },
+            { label: "Hospitals", value: treatment.hospitals.length > 0 ? treatment.hospitals.map((hospital) => hospital.hospital_name).join(", ") : "—" },
             { label: "Keywords for Doctors", value: treatment.keywords_for_doctors || "—" },
             { label: "AI Content Generator", value: treatment.ai_content_generator ? "Enabled" : "Disabled" },
             { label: "Status", value: <StatusBadge status={treatment.status} /> },
@@ -40,10 +40,33 @@ export function TreatmentViewDialog({ treatment, onClose }: TreatmentViewDialogP
           heading: "Content",
           rows: [
             {
-              label: "Logo",
-              value: treatment.speciality_logo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- small preview of the currently stored image.
-                <img src={treatment.speciality_logo} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              label: "Hero / Banner Image",
+              value: treatment.hero_image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={treatment.hero_image} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              ) : (
+                "—"
+              ),
+            },
+            {
+              label: "Content Images",
+              value:
+                treatment.content_images.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {treatment.content_images.map((src) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                      <img key={src} src={src} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+                    ))}
+                  </div>
+                ) : (
+                  "—"
+                ),
+            },
+            {
+              label: "Icon",
+              value: treatment.card_icon ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={treatment.card_icon} alt="" className="size-12 rounded-md border border-border object-contain" />
               ) : (
                 "—"
               ),

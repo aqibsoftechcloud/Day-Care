@@ -8,7 +8,9 @@ import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormDialog } from "@/components/admin/FormDialog";
 import { FormFieldGrid } from "@/components/admin/FormFieldGrid";
-import { TreatmentImageField } from "@/components/admin/TreatmentImageField";
+import { ContentImagesField } from "@/components/admin/ContentImagesField";
+import { uploadGlobalTreatmentSectionImage } from "@/lib/api/global-treatment-sections";
+import { HeroImageField, heroImageError, heroImageSubmitValue, initialHeroImageState, type HeroImageFieldState } from "@/components/admin/HeroImageField";
 import { LoadingButton } from "@/components/admin/LoadingButton";
 import { RichTextEditor } from "@/components/admin/editor/RichTextEditor";
 import { Button } from "@/components/ui/button";
@@ -192,10 +194,10 @@ function GlobalTreatmentForm({
   });
   const globalSpecialityOptions = globalSpecialityOptionsQuery.data?.globalSpecialities ?? [];
 
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
-  const [imageRemoved, setImageRemoved] = useState(false);
-  const [cardIconFiles, setCardIconFiles] = useState<File[]>([]);
-  const [cardIconRemoved, setCardIconRemoved] = useState(false);
+  // Three INDEPENDENT image fields — separate state, separate API fields, separate database columns.
+  const [heroState, setHeroState] = useState<HeroImageFieldState>(() => initialHeroImageState(liveGlobalTreatment?.hero_image));
+  const [contentImages, setContentImages] = useState<string[]>(() => liveGlobalTreatment?.content_images ?? []);
+  const [iconState, setIconState] = useState<HeroImageFieldState>(() => initialHeroImageState(liveGlobalTreatment?.card_icon));
 
   const [faqs, setFaqs] = useState<GlobalTreatmentFaqDraft[]>([]);
   const [originalFaqIds, setOriginalFaqIds] = useState<number[]>([]);
@@ -235,11 +237,17 @@ function GlobalTreatmentForm({
           values.global_speciality_id === NO_GLOBAL_SPECIALITY_VALUE ? null : Number(values.global_speciality_id),
         status: values.status,
       };
-      const image = imageFiles.length > 0 ? imageFiles[0] : imageRemoved ? null : undefined;
-      const cardIcon = cardIconFiles.length > 0 ? cardIconFiles[0] : cardIconRemoved ? null : undefined;
+      const heroProblem = heroImageError(heroState, liveGlobalTreatment?.hero_image);
+      if (heroProblem) throw new ApiError(400, heroProblem);
+      const iconProblem = heroImageError(iconState, liveGlobalTreatment?.card_icon);
+      if (iconProblem) throw new ApiError(400, iconProblem);
+      const payloadWithImages = { ...payload, content_images: contentImages };
+      // File (upload), string (external URL), null (remove) or undefined (unchanged) — one value per image type.
+      const image = heroImageSubmitValue(heroState, liveGlobalTreatment?.hero_image);
+      const cardIcon = heroImageSubmitValue(iconState, liveGlobalTreatment?.card_icon);
       const result = liveGlobalTreatment
-        ? await updateGlobalTreatment(liveGlobalTreatment.id, payload, image, cardIcon)
-        : await createGlobalTreatment(payload, image, cardIcon);
+        ? await updateGlobalTreatment(liveGlobalTreatment.id, payloadWithImages, image, cardIcon)
+        : await createGlobalTreatment(payloadWithImages, image, cardIcon);
 
       const currentIds = faqs.filter((faq) => faq.id !== null).map((faq) => faq.id as number);
       const toDelete = originalFaqIds.filter((id) => !currentIds.includes(id));
@@ -395,33 +403,36 @@ function GlobalTreatmentForm({
                   <FieldError errors={[errors.status]} />
                 </Field>
 
-                <TreatmentImageField
-                  label="Hero Image"
-                  description="Large banner shown at the top of this treatment's detail page."
-                  currentUrl={liveGlobalTreatment?.image}
-                  files={imageFiles}
-                  onFilesChange={(files) => {
-                    setImageFiles(files);
-                    if (files.length > 0) setImageRemoved(false);
-                  }}
-                  removed={imageRemoved}
-                  onRemove={() => setImageRemoved(true)}
-                  disabled={mutation.isPending}
-                />
+                <div className="sm:col-span-2 flex flex-col gap-6 border-t border-border pt-5">
+                  <HeroImageField
+                    id="global-treatment-hero-image"
+                    label="Hero / Banner Image"
+                    description="The full-width banner at the very top of this global treatment page. It is not shown in the page content or on listing cards."
+                    current={liveGlobalTreatment?.hero_image}
+                    state={heroState}
+                    onChange={setHeroState}
+                    disabled={mutation.isPending}
+                  />
 
-                <TreatmentImageField
-                  label="Treatment Card Icon"
-                  description="Small square icon or transparent image shown on treatment listing cards. If empty, a default icon is used — the hero image is never used here."
-                  currentUrl={liveGlobalTreatment?.card_icon}
-                  files={cardIconFiles}
-                  onFilesChange={(files) => {
-                    setCardIconFiles(files);
-                    if (files.length > 0) setCardIconRemoved(false);
-                  }}
-                  removed={cardIconRemoved}
-                  onRemove={() => setCardIconRemoved(true)}
-                  disabled={mutation.isPending}
-                />
+                  <ContentImagesField
+                    id="global-treatment-content-images"
+                    value={contentImages}
+                    onChange={setContentImages}
+                    upload={async (file) => (await uploadGlobalTreatmentSectionImage(file)).path}
+                    disabled={mutation.isPending}
+                  />
+
+                  <HeroImageField
+                    id="global-treatment-icon"
+                    label="Treatment Icon"
+                    description="Small icon shown on treatment listing cards. If empty, a default icon is used — the hero and content images are never used here."
+                    guidance="icon"
+                    current={liveGlobalTreatment?.card_icon}
+                    state={iconState}
+                    onChange={setIconState}
+                    disabled={mutation.isPending}
+                  />
+                </div>
               </FormFieldGrid>
             </FieldSet>
 

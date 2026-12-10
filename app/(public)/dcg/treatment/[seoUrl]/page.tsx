@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: detail.metaTitle?.trim() || detail.name,
     description: detail.metaDescription?.trim() || detail.shortDescription || undefined,
     canonicalPath: detail.href,
-    imageUrl: detail.imageUrl ?? undefined,
+    imageUrl: detail.heroImageUrl ?? undefined,
   });
 }
 

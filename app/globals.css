@@ -605,3 +605,37 @@
     @apply text-muted-foreground;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Standard hero height — the ONE place the hero height is defined.   */
+/* Every banner-style hero uses `.hero-standard` (via HeroShell), so  */
+/* all pages share the same height at the same breakpoint. The image  */
+/* standard (1920 x 600, 16:5) lives in lib/hero-image.ts; the        */
+/* desktop height below equals the recommended image height.          */
+/* Mobile is a minimum (the text must always fit); tablet/desktop are */
+/* exact. Breakpoints match Tailwind's md (768px) and lg (1024px).    */
+/* ------------------------------------------------------------------ */
+:root {
+  --hero-height-mobile: 480px;
+  --hero-height-tablet: 520px;
+  --hero-height-desktop: 600px;
+}
+
+@layer components {
+  .hero-standard {
+    min-height: var(--hero-height-mobile);
+  }
+
+  @media (min-width: 48rem) {
+    .hero-standard {
+      height: var(--hero-height-tablet);
+      min-height: 0;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .hero-standard {
+      height: var(--hero-height-desktop);
+    }
+  }
+}

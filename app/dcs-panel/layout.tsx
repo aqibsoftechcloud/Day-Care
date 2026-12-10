@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/hooks/useAuth";
 
 export const metadata: Metadata = {
-  title: "Day Care Surgeries — Admin",
+  title: "MediyaHealth — Admin",
   robots: { index: false, follow: false },
 };
 

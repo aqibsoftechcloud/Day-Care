@@ -24,34 +24,24 @@ import {
   GlobalSpecialityNotFoundError,
   getSpecialities,
   getSpecialityById,
+  HospitalCityMismatchError,
   HospitalNotFoundError,
   InvalidParentSpecialityError,
   LocationCityMismatchError,
   LocationNotFoundError,
   ParentSpecialityNotFoundError,
   SpecialityHasActiveChildrenError,
-  SpecialityImageInput,
   SpecialityNotFoundError,
   updateSpeciality,
 } from "@/services/speciality.service";
 
+import { resolveHeroImageField } from "@/lib/upload/hero-image-field";
+import type { ImageOrUrlInput } from "@/lib/storage/image-input";
+
 const SPECIALITY_UPLOAD_FIELDS = [
-  { name: "speciality_logo", maxCount: 1 },
+  { name: "hero_image", maxCount: 1 },
   { name: "card_icon", maxCount: 1 },
 ];
-
-function toImageInput(
-  files: Record<string, Express.Multer.File[]>,
-  fieldName: "speciality_logo" | "card_icon" = "speciality_logo"
-): SpecialityImageInput | undefined {
-  const file = files[fieldName]?.[0];
-
-  if (!file) {
-    return undefined;
-  }
-
-  return { buffer: file.buffer, mimeType: file.mimetype };
-}
 
 /**
  * Resolves the three possible states for an update's logo — mirrors
@@ -64,32 +54,17 @@ function toImageInput(
 function resolveImageInput(
   fields: Record<string, string>,
   files: Record<string, Express.Multer.File[]>
-): SpecialityImageInput | null | undefined {
-  const file = toImageInput(files);
-
-  if (file) {
-    return file;
-  }
-
-  if (fields.speciality_logo === "") {
-    return null;
-  }
-
-  return undefined;
+): ImageOrUrlInput | null | undefined {
+  // A file, an https URL, "" (= remove) or nothing (= untouched) — shared with every other hero-image field.
+  return resolveHeroImageField(fields, files, "hero_image");
 }
 
-/** Card icon update states: new file -> replace; `card_icon` text field sent as "" -> explicit clear (null); neither -> undefined (leave untouched). */
+/** Icon states (file | https URL | "" = remove | absent = untouched) — same resolver as the hero, a different field. */
 function resolveCardIconInput(
   fields: Record<string, string>,
   files: Record<string, Express.Multer.File[]>
-): SpecialityImageInput | null | undefined {
-  const file = toImageInput(files, "card_icon");
-
-  if (file) {
-    return file;
-  }
-
-  return fields.card_icon === "" ? null : undefined;
+): ImageOrUrlInput | null | undefined {
+  return resolveHeroImageField(fields, files, "card_icon");
 }
 
 function handleError(error: unknown) {
@@ -112,6 +87,7 @@ function handleError(error: unknown) {
   if (
     error instanceof InvalidParentSpecialityError ||
     error instanceof LocationCityMismatchError ||
+    error instanceof HospitalCityMismatchError ||
     error instanceof UnsupportedFileTypeError
   ) {
     return NextResponse.json(
@@ -199,8 +175,8 @@ export async function createSpecialityHandler(request: NextRequest) {
       SPECIALITY_UPLOAD_FIELDS
     );
     const data = createSpecialitySchema.parse(fields);
-    const image = toImageInput(files);
-    const cardIcon = toImageInput(files, "card_icon");
+    const image = resolveImageInput(fields, files) ?? undefined;
+    const cardIcon = resolveCardIconInput(fields, files) ?? undefined;
     const speciality = await createSpeciality(data, image, cardIcon);
 
     return NextResponse.json({ success: true, speciality }, { status: 201 });

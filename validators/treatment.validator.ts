@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { contentImagesSchema } from "@/validators/content-images.validator";
+import { hospitalIdsSchema } from "@/validators/hospital-ids.validator";
 
 export const treatmentStatusSchema = z.enum(["active", "inactive"]);
 
@@ -44,7 +46,11 @@ export const createTreatmentSchema = z.object({
   language_id: z.coerce.number().int().positive(),
   city_id: z.coerce.number().int().positive(),
   location_id: z.coerce.number().int().positive().nullable().optional(),
+  // Legacy single hospital (kept for backward compatibility; maps to `hospital_ids: [id]`, null to `[]`).
   hospital_id: z.coerce.number().int().positive().nullable().optional(),
+  // The hospitals this treatment is offered at (many-to-many). Wins over `hospital_id` when both are sent; each must
+  // belong to `city_id` (checked in the service).
+  hospital_ids: hospitalIdsSchema.optional(),
   short_description: z.string().trim().nullable().optional(),
   // Optional link to this treatment's city-independent "global" concept
   // (`global_treatments` — see that model's own doc comment). Nullable:
@@ -56,6 +62,8 @@ export const createTreatmentSchema = z.object({
     .optional()
     .transform((value) => (value === "" ? null : value)),
   keywords_for_doctors: z.string().trim().max(500).nullable().optional(),
+  // Ordered images shown inside the page content (JSON list; independent of the hero and icon images).
+  content_images: contentImagesSchema.optional(),
   status: treatmentStatusSchema.optional(),
   ai_content_generator: booleanFromFormSchema.optional(),
   // Not trimmed: LongText CMS content, stored exactly as submitted.

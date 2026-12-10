@@ -62,7 +62,7 @@ export function SpecialityWhyChooseUs({ detail }: SpecialityWhyChooseUsProps) {
     <section aria-labelledby="speciality-why-us-heading" className="bg-slate-50">
       <div className="public-container py-16 sm:py-20">
         <SectionHeader
-          eyebrow="Why Day Care Surgeries"
+          eyebrow="Why MediyaHealth"
           title={heading || `Choosing care for ${detail.name}`}
           headingId="speciality-why-us-heading"
           align="center"

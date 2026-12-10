@@ -16,6 +16,8 @@ type SectionImageFieldProps = {
   value: SectionImageValue;
   onChange: (value: SectionImageValue) => void;
   disabled?: boolean;
+  /** Optional informational badge next to the upload control, e.g. "1760 × 640 px (2.75:1)". Display only. */
+  recommendedSize?: string;
 };
 
 /**
@@ -26,14 +28,21 @@ type SectionImageFieldProps = {
  * section can have any number of these at once (see
  * services/page-section.service.ts's `uploadPageSectionImage`).
  */
-export function SectionImageField({ label, value, onChange, disabled }: SectionImageFieldProps) {
+export function SectionImageField({ label, value, onChange, disabled, recommendedSize }: SectionImageFieldProps) {
   const [files, setFiles] = useState<File[]>([]);
 
   return (
     <Field>
-      <FieldLabel>
-        {label} <span className="text-muted-foreground">(optional)</span>
-      </FieldLabel>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <FieldLabel>
+          {label} <span className="text-muted-foreground">(optional)</span>
+        </FieldLabel>
+        {recommendedSize && (
+          <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-sky-200/70 ring-inset">
+            Recommended Size: {recommendedSize}
+          </span>
+        )}
+      </div>
       {value.path && !value.pendingFile && (
         <div className="mb-2 flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- small preview of the currently stored, same-origin section image. */}

@@ -8,7 +8,6 @@ import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormDialog } from "@/components/admin/FormDialog";
 import { FormFieldGrid } from "@/components/admin/FormFieldGrid";
-import { FileUploadArea } from "@/components/admin/FileUploadArea";
 import { LoadingButton } from "@/components/admin/LoadingButton";
 import { RichTextEditor } from "@/components/admin/editor/RichTextEditor";
 import { Button } from "@/components/ui/button";
@@ -37,7 +36,9 @@ import { TreatmentPreparationRecoveryDialog } from "@/components/admin/treatment
 import { TreatmentFinalCtaDialog } from "@/components/admin/treatments/TreatmentFinalCtaDialog";
 import { TreatmentFaqsEditor, type TreatmentFaqDraft } from "@/components/admin/treatments/TreatmentFaqsEditor";
 import { ApiError } from "@/lib/api/client";
-import { TreatmentImageField } from "@/components/admin/TreatmentImageField";
+import { ContentImagesField } from "@/components/admin/ContentImagesField";
+import { uploadTreatmentSectionImage } from "@/lib/api/treatment-sections";
+import { HeroImageField, heroImageError, heroImageSubmitValue, initialHeroImageState, type HeroImageFieldState } from "@/components/admin/HeroImageField";
 import { createTreatment, getTreatment, updateTreatment } from "@/lib/api/treatments";
 import { createTreatmentFaq, deleteTreatmentFaq, listTreatmentFaqs, updateTreatmentFaq } from "@/lib/api/treatment-faqs";
 import { listSpecialities } from "@/lib/api/specialities";
@@ -45,6 +46,7 @@ import { listLanguages } from "@/lib/api/languages";
 import { listCities } from "@/lib/api/cities";
 import { listLocations } from "@/lib/api/locations";
 import { listHospitals } from "@/lib/api/hospitals";
+import { SearchableMultiSelect } from "@/components/admin/SearchableMultiSelect";
 import { listGlobalTreatments } from "@/lib/api/global-treatments";
 import { notify } from "@/lib/toast";
 import { treatmentsKeys, treatmentFaqsKeys } from "@/components/admin/treatments/queries";
@@ -56,7 +58,6 @@ import { languagesKeys } from "@/components/admin/languages/queries";
 import type { Treatment } from "@/types/treatment";
 
 const NO_LOCATION_VALUE = "none";
-const NO_HOSPITAL_VALUE = "none";
 const NO_GLOBAL_TREATMENT_VALUE = "none";
 type TabValue = "basic" | "content" | "faqs" | "seo";
 
@@ -74,7 +75,6 @@ const treatmentFormSchema = z.object({
   language_id: z.string().min(1, "Language is required"),
   city_id: z.string().min(1, "City is required"),
   location_id: z.string(),
-  hospital_id: z.string(),
   short_description: z.string().trim().optional(),
   global_treatment_id: z.string(),
   keywords_for_doctors: z.string().trim().max(500, "Keywords are too long").optional(),
@@ -224,12 +224,13 @@ function TreatmentForm({
   const languages = languagesQuery.data?.languages ?? [];
   const cities = citiesQuery.data?.cities ?? [];
   const allLocations = useMemo(() => locationsQuery.data?.locations ?? [], [locationsQuery.data]);
-  const hospitals = hospitalsQuery.data?.hospitals ?? [];
+  const hospitals = useMemo(() => hospitalsQuery.data?.hospitals ?? [], [hospitalsQuery.data]);
   const globalTreatments = globalTreatmentsQuery.data?.globalTreatments ?? [];
 
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
-  const [cardIconFiles, setCardIconFiles] = useState<File[]>([]);
-  const [cardIconRemoved, setCardIconRemoved] = useState(false);
+  // Three INDEPENDENT image fields — separate state, separate API fields, separate database columns.
+  const [heroState, setHeroState] = useState<HeroImageFieldState>(() => initialHeroImageState(mode === "edit" ? initialTreatment?.hero_image : null));
+  const [contentImages, setContentImages] = useState<string[]>(() => (mode === "edit" ? (initialTreatment?.content_images ?? []) : []));
+  const [iconState, setIconState] = useState<HeroImageFieldState>(() => initialHeroImageState(mode === "edit" ? initialTreatment?.card_icon : null));
   const [faqs, setFaqs] = useState<TreatmentFaqDraft[]>([]);
   const [originalFaqIds, setOriginalFaqIds] = useState<number[]>([]);
   const [faqsInitialized, setFaqsInitialized] = useState(false);
@@ -277,7 +278,6 @@ function TreatmentForm({
       language_id: initialTreatment ? String(initialTreatment.language_id) : "",
       city_id: initialTreatment ? String(initialTreatment.city_id) : "",
       location_id: initialTreatment?.location_id ? String(initialTreatment.location_id) : NO_LOCATION_VALUE,
-      hospital_id: initialTreatment?.hospital_id ? String(initialTreatment.hospital_id) : NO_HOSPITAL_VALUE,
       short_description: initialTreatment?.short_description ?? "",
       global_treatment_id: initialTreatment?.global_treatment_id
         ? String(initialTreatment.global_treatment_id)
@@ -290,6 +290,19 @@ function TreatmentForm({
   });
 
   const selectedCityId = watch("city_id");
+  // Hospitals this treatment is offered at (many-to-many). Existing assignments load from `hospital_ids`; the legacy
+  // single `hospital_id` is the fallback for a response that predates it.
+  const [hospitalIds, setHospitalIds] = useState<number[]>(
+    () => initialTreatment?.hospital_ids ?? (initialTreatment?.hospital_id ? [initialTreatment.hospital_id] : [])
+  );
+  // Only hospitals of the selected city can be assigned (the server enforces the same rule).
+  const hospitalOptions = useMemo(
+    () =>
+      hospitals
+        .filter((hospital) => String(hospital.city_id) === selectedCityId)
+        .map((hospital) => ({ value: hospital.id, label: hospital.hospital_name })),
+    [hospitals, selectedCityId]
+  );
 
   const locationOptions = useMemo(
     () => allLocations.filter((location) => String(location.city_id) === selectedCityId),
@@ -309,23 +322,28 @@ function TreatmentForm({
         language_id: Number(values.language_id),
         city_id: Number(values.city_id),
         location_id: values.location_id === NO_LOCATION_VALUE ? null : Number(values.location_id),
-        hospital_id: values.hospital_id === NO_HOSPITAL_VALUE ? null : Number(values.hospital_id),
+        hospital_ids: hospitalIds,
         short_description: values.short_description ? values.short_description : null,
         global_treatment_id: values.global_treatment_id === NO_GLOBAL_TREATMENT_VALUE ? null : Number(values.global_treatment_id),
         keywords_for_doctors: values.keywords_for_doctors ? values.keywords_for_doctors : null,
         status: values.status,
         ai_content_generator: values.ai_content_generator,
         description: values.description ? values.description : null,
+        content_images: contentImages,
       };
+      const storedHero = mode === "edit" ? initialTreatment?.hero_image : null;
+      const storedIcon = mode === "edit" ? initialTreatment?.card_icon : null;
+      const heroProblem = heroImageError(heroState, storedHero);
+      if (heroProblem) throw new ApiError(400, heroProblem);
+      const iconProblem = heroImageError(iconState, storedIcon);
+      if (iconProblem) throw new ApiError(400, iconProblem);
+      // File (upload), string (external URL), null (remove) or undefined (unchanged) — one value per image type.
+      const heroImage = heroImageSubmitValue(heroState, storedHero);
+      const cardIcon = heroImageSubmitValue(iconState, storedIcon);
       const result =
         mode === "create"
-          ? await createTreatment(payload, imageFiles[0], cardIconFiles[0])
-          : await updateTreatment(
-              treatmentId as number,
-              payload,
-              imageFiles[0],
-              cardIconFiles.length > 0 ? cardIconFiles[0] : cardIconRemoved ? null : undefined
-            );
+          ? await createTreatment(payload, heroImage ?? undefined, cardIcon ?? undefined)
+          : await updateTreatment(treatmentId as number, payload, heroImage, cardIcon);
 
       // Syncs FAQs through the same existing CRUD endpoints the standalone
       // Treatment FAQs admin module uses — for a new treatment this is the
@@ -491,7 +509,14 @@ function TreatmentForm({
                     name="city_id"
                     control={control}
                     render={({ field }) => (
-                      <Select value={field.value} onValueChange={(value) => field.onChange(value)} disabled={citiesQuery.isLoading}>
+                      <Select value={field.value} onValueChange={(value) => {
+                          field.onChange(value);
+                          // Hospitals belong to one city: drop any assigned hospital that isn't in the newly chosen city.
+                          const allowed = new Set(hospitals.filter((hospital) => String(hospital.city_id) === value).map((hospital) => hospital.id));
+                          setHospitalIds((current) => current.filter((id) => allowed.has(id)));
+                        }}
+                        disabled={citiesQuery.isLoading}
+                      >
                         <SelectTrigger id="treatment-city" className="w-full">
                           <SelectValue placeholder={citiesQuery.isLoading ? "Loading…" : "Select a city"} />
                         </SelectTrigger>
@@ -532,30 +557,20 @@ function TreatmentForm({
                   <FieldError errors={[errors.location_id]} />
                 </Field>
 
-                <Field data-invalid={!!errors.hospital_id || undefined}>
-                  <FieldLabel htmlFor="treatment-hospital">
-                    Hospital <span className="text-muted-foreground">(optional)</span>
+                <Field>
+                  <FieldLabel>
+                    Hospitals <span className="text-muted-foreground">(optional)</span>
                   </FieldLabel>
-                  <Controller
-                    name="hospital_id"
-                    control={control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange} disabled={hospitalsQuery.isLoading}>
-                        <SelectTrigger id="treatment-hospital" className="w-full">
-                          <SelectValue placeholder={hospitalsQuery.isLoading ? "Loading…" : "Select a hospital"} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NO_HOSPITAL_VALUE}>None</SelectItem>
-                          {hospitals.map((hospital) => (
-                            <SelectItem key={hospital.id} value={String(hospital.id)}>
-                              {hospital.hospital_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
+                  <SearchableMultiSelect
+                    options={hospitalOptions}
+                    selected={hospitalIds}
+                    onChange={setHospitalIds}
+                    placeholder={selectedCityId ? "Search and select hospitals..." : "Select a city first"}
+                    searchPlaceholder="Search hospitals..."
+                    emptyText="No hospitals in this city."
+                    loading={hospitalsQuery.isLoading}
+                    disabled={!selectedCityId}
                   />
-                  <FieldError errors={[errors.hospital_id]} />
                 </Field>
 
                 <Field data-invalid={!!errors.global_treatment_id || undefined}>
@@ -632,28 +647,36 @@ function TreatmentForm({
                   </div>
                 </Field>
 
-                <TreatmentImageField
-                  label="Hero Image"
-                  description="Large image shown on this treatment's detail page."
-                  currentUrl={mode === "edit" ? initialTreatment?.speciality_logo : null}
-                  files={imageFiles}
-                  onFilesChange={setImageFiles}
-                  disabled={mutation.isPending}
-                />
+                <div className="sm:col-span-2 flex flex-col gap-6 border-t border-border pt-5">
+                  <HeroImageField
+                    id="treatment-hero-image"
+                    label="Hero / Banner Image"
+                    description="The full-width banner at the very top of this treatment's page. It is not shown in the page content or on listing cards."
+                    current={mode === "edit" ? initialTreatment?.hero_image : null}
+                    state={heroState}
+                    onChange={setHeroState}
+                    disabled={mutation.isPending}
+                  />
 
-                <TreatmentImageField
-                  label="Treatment Card Icon"
-                  description="Small square icon or transparent image shown on treatment listing cards. If empty, a default icon is used — the hero image is never used here."
-                  currentUrl={mode === "edit" ? initialTreatment?.card_icon : null}
-                  files={cardIconFiles}
-                  onFilesChange={(files) => {
-                    setCardIconFiles(files);
-                    if (files.length > 0) setCardIconRemoved(false);
-                  }}
-                  removed={cardIconRemoved}
-                  onRemove={() => setCardIconRemoved(true)}
-                  disabled={mutation.isPending}
-                />
+                  <ContentImagesField
+                    id="treatment-content-images"
+                    value={contentImages}
+                    onChange={setContentImages}
+                    upload={async (file) => (await uploadTreatmentSectionImage(file)).path}
+                    disabled={mutation.isPending}
+                  />
+
+                  <HeroImageField
+                    id="treatment-icon"
+                    label="Treatment Icon"
+                    description="Small icon shown on treatment listing cards. If empty, a default icon is used — the hero and content images are never used here."
+                    guidance="icon"
+                    current={mode === "edit" ? initialTreatment?.card_icon : null}
+                    state={iconState}
+                    onChange={setIconState}
+                    disabled={mutation.isPending}
+                  />
+                </div>
 
                 <Field className="sm:col-span-2" data-invalid={!!errors.short_description || undefined}>
                   <FieldLabel htmlFor="treatment-short-description">

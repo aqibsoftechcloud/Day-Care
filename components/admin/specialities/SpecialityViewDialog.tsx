@@ -28,7 +28,7 @@ export function SpecialityViewDialog({ speciality, onClose }: SpecialityViewDial
             { label: "Speciality Title", value: speciality.speciality_title || "—" },
             { label: "City", value: speciality.city.city_name },
             { label: "Location", value: speciality.location ? speciality.location.area : "—" },
-            { label: "Hospital", value: speciality.hospital ? speciality.hospital.hospital_name : "—" },
+            { label: "Hospitals", value: speciality.hospitals.length > 0 ? speciality.hospitals.map((hospital) => hospital.hospital_name).join(", ") : "—" },
             { label: "Parent Speciality", value: speciality.parent ? speciality.parent.speciality_name : "None (top-level)" },
             { label: "Keywords for Doctors", value: speciality.keywords_for_doctors || "—" },
             { label: "AI Content Generator", value: speciality.ai_content_generator ? "Enabled" : "Disabled" },
@@ -39,10 +39,33 @@ export function SpecialityViewDialog({ speciality, onClose }: SpecialityViewDial
           heading: "Content",
           rows: [
             {
-              label: "Logo",
-              value: speciality.speciality_logo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- small preview of a user-supplied external URL, not an app asset.
-                <img src={speciality.speciality_logo} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              label: "Hero / Banner Image",
+              value: speciality.hero_image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={speciality.hero_image} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              ) : (
+                "—"
+              ),
+            },
+            {
+              label: "Content Images",
+              value:
+                speciality.content_images.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {speciality.content_images.map((src) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                      <img key={src} src={src} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+                    ))}
+                  </div>
+                ) : (
+                  "—"
+                ),
+            },
+            {
+              label: "Icon",
+              value: speciality.card_icon ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={speciality.card_icon} alt="" className="size-12 rounded-md border border-border object-contain" />
               ) : (
                 "—"
               ),

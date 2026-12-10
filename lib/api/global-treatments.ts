@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { appendHeroImage, type HeroImageInput } from "./hero-image";
 import type {
   CreateGlobalTreatmentInput,
   GlobalTreatment,
@@ -27,7 +28,7 @@ export function getGlobalTreatment(id: number) {
 }
 
 /** Builds the multipart body the actual controller expects (parseMultipartFields) — `image` is a real file, never JSON. No city/hospital/location/speciality fields — a global treatment is city-independent by design. */
-function toGlobalTreatmentFormData(data: CreateGlobalTreatmentInput | UpdateGlobalTreatmentInput, image?: File | null, cardIcon?: File | null): FormData {
+function toGlobalTreatmentFormData(data: CreateGlobalTreatmentInput | UpdateGlobalTreatmentInput, image?: HeroImageInput, cardIcon?: HeroImageInput): FormData {
   const formData = new FormData();
   if (data.treatment_name !== undefined) formData.append("treatment_name", data.treatment_name);
   if (data.treatment_title) formData.append("treatment_title", data.treatment_title);
@@ -45,22 +46,14 @@ function toGlobalTreatmentFormData(data: CreateGlobalTreatmentInput | UpdateGlob
     formData.append("global_speciality_id", data.global_speciality_id === null ? "" : String(data.global_speciality_id));
   }
   if (data.status) formData.append("status", data.status);
-  if (image) {
-    formData.append("image", image);
-  } else if (image === null) {
-    // Explicit clear sentinel the controller's resolveImageInput() checks for.
-    formData.append("image", "");
-  }
+  if (data.content_images !== undefined) formData.append("content_images", JSON.stringify(data.content_images));
+  appendHeroImage(formData, "hero_image", image);
   // Independent of `image` above — same upload / "" = clear / omitted = keep contract.
-  if (cardIcon) {
-    formData.append("card_icon", cardIcon);
-  } else if (cardIcon === null) {
-    formData.append("card_icon", "");
-  }
+  appendHeroImage(formData, "card_icon", cardIcon);
   return formData;
 }
 
-export function createGlobalTreatment(data: CreateGlobalTreatmentInput, image?: File | null, cardIcon?: File | null) {
+export function createGlobalTreatment(data: CreateGlobalTreatmentInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<GlobalTreatmentResponse>("/api/global-treatments", {
     method: "POST",
     body: toGlobalTreatmentFormData(data, image, cardIcon),
@@ -68,7 +61,7 @@ export function createGlobalTreatment(data: CreateGlobalTreatmentInput, image?: 
 }
 
 /** Image is optional on update — omit it to keep the existing stored image. */
-export function updateGlobalTreatment(id: number, data: UpdateGlobalTreatmentInput, image?: File | null, cardIcon?: File | null) {
+export function updateGlobalTreatment(id: number, data: UpdateGlobalTreatmentInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<GlobalTreatmentResponse>(`/api/global-treatments/${id}`, {
     method: "PUT",
     body: toGlobalTreatmentFormData(data, image, cardIcon),

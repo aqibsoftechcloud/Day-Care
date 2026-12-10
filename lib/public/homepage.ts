@@ -1,4 +1,5 @@
 import { getHeroBanner } from "@/lib/public/banners";
+import { toHeroImageSrc } from "@/lib/hero-image";
 import type { PublicHeroBanner } from "@/lib/public/banners";
 import { getSpecialities } from "@/services/speciality.service";
 import { getTreatments } from "@/services/treatment.service";
@@ -185,18 +186,18 @@ export type HomepageSpecializedCare = {
  *   reason as before — its `ListSpecialitiesQuery` type has no way to
  *   express "IS NULL" server-side.
  */
-export async function getHomepageSpecializedCare(cityId: number | null): Promise<HomepageSpecializedCare> {
+export async function getHomepageSpecializedCare(cityId: number | null, limit: number = SPECIALIZED_CARE_GRID_LIMIT): Promise<HomepageSpecializedCare> {
   if (cityId === null) {
     const [{ items: specialityRows }, { items: treatmentRows }] = await Promise.all([
-      getGlobalSpecialitiesPage({ page: 1, pageSize: SPECIALIZED_CARE_GRID_LIMIT }),
-      getGlobalTreatmentsPage({ page: 1, pageSize: SPECIALIZED_CARE_GRID_LIMIT }),
+      getGlobalSpecialitiesPage({ page: 1, pageSize: limit }),
+      getGlobalTreatmentsPage({ page: 1, pageSize: limit }),
     ]);
 
     const specialities = specialityRows.map((speciality) => ({
       id: speciality.id,
       name: speciality.speciality_title?.trim() || speciality.speciality_name,
       href: getGlobalSpecialityUrl(speciality.seo_url),
-      imageUrl: toLocalImageUrl(speciality.card_icon),
+      imageUrl: toHeroImageSrc(speciality.card_icon),
     }));
 
     const treatments = treatmentRows.map((treatment) => {
@@ -206,7 +207,7 @@ export async function getHomepageSpecializedCare(cityId: number | null): Promise
         id: treatment.id,
         name: treatment.treatment_title?.trim() || treatment.treatment_name,
         href,
-        imageUrl: toLocalImageUrl(treatment.card_icon),
+        imageUrl: toHeroImageSrc(treatment.card_icon),
       };
     });
 
@@ -220,19 +221,19 @@ export async function getHomepageSpecializedCare(cityId: number | null): Promise
 
   const specialities = specialityRows
     .filter((speciality) => speciality.parent_speciality_id === null)
-    .slice(0, SPECIALIZED_CARE_GRID_LIMIT)
+    .slice(0, limit)
     .map((speciality) => ({
       id: speciality.id,
       name: speciality.speciality_title?.trim() || speciality.speciality_name,
       href: getSpecialityUrl(speciality.city.seo_url, speciality.seo_url),
-      imageUrl: toLocalImageUrl(speciality.card_icon),
+      imageUrl: toHeroImageSrc(speciality.card_icon),
     }));
 
-  const treatments = treatmentRows.slice(0, SPECIALIZED_CARE_GRID_LIMIT).map((treatment) => ({
+  const treatments = treatmentRows.slice(0, limit).map((treatment) => ({
     id: treatment.id,
     name: treatment.sub_speciality_title?.trim() || treatment.sub_speciality_name,
     href: getTreatmentUrl(treatment.city.seo_url, treatment.seo_url),
-    imageUrl: toLocalImageUrl(treatment.card_icon),
+    imageUrl: toHeroImageSrc(treatment.card_icon),
   }));
 
   return { specialities, treatments };
@@ -266,9 +267,9 @@ export type HomepageDoctor = {
  * getDoctorSpecialityMappings, used by the admin's own mapping dialogs) —
  * reused here per-doctor rather than duplicating a new join query.
  */
-export async function getHomepageDoctors(cityId: number | null): Promise<HomepageDoctor[]> {
+export async function getHomepageDoctors(cityId: number | null, limit: number = HOMEPAGE_LIST_LIMIT): Promise<HomepageDoctor[]> {
   const rows = await getDoctors({ status: "active", ...(cityId !== null ? { city_id: cityId } : {}) });
-  const doctors = rows.slice(0, HOMEPAGE_LIST_LIMIT);
+  const doctors = rows.slice(0, limit);
 
   const [hospitalsByDoctor, specialitiesByDoctor] = await Promise.all([
     Promise.all(doctors.map((doctor) => getDoctorHospitals(doctor.id))),
@@ -316,14 +317,14 @@ export type HomepageHospital = {
  * this link 404s today. That's a pre-existing gap in a different part of
  * the build, not something to route around here.
  */
-export async function getHomepageHospitals(cityId: number | null): Promise<HomepageHospital[]> {
+export async function getHomepageHospitals(cityId: number | null, limit: number = HOMEPAGE_LIST_LIMIT): Promise<HomepageHospital[]> {
   if (cityId === null) return [];
 
   const hospitals = await getHospitals();
 
   return hospitals
     .filter((hospital) => hospital.status === "active" && hospital.city_id === cityId)
-    .slice(0, HOMEPAGE_LIST_LIMIT)
+    .slice(0, limit)
     .map((hospital) => ({
       id: hospital.id,
       name: hospital.hospital_name,
@@ -404,7 +405,7 @@ export function splitHtmlToParagraphs(html: string): string[] {
  * not filtered client-side, and never eligible to land at index 0 (the
  * carousel's default active review) or anywhere else in rotation.
  */
-export async function getHomepageReviews(): Promise<HomepageReview[]> {
+export async function getHomepageReviews(limit: number = HOMEPAGE_LIST_LIMIT): Promise<HomepageReview[]> {
   const rows = await getTestimonials({ status: "active" });
 
   return rows
@@ -419,7 +420,7 @@ export async function getHomepageReviews(): Promise<HomepageReview[]> {
     }))
     // A testimonial with no review text has nothing for the showcase to display.
     .filter((review) => review.text.length > 0)
-    .slice(0, HOMEPAGE_LIST_LIMIT);
+    .slice(0, limit);
 }
 
 // --- Blogs ------------------------------------------------------------------
@@ -446,10 +447,10 @@ export type HomepageBlog = {
  * null` (the nationwide `/` homepage) falls back to the existing
  * unfiltered-across-cities convention already used by those sections.
  */
-export async function getHomepageBlogs(cityId: number | null): Promise<HomepageBlog[]> {
+export async function getHomepageBlogs(cityId: number | null, limit: number = HOMEPAGE_BLOG_LIMIT): Promise<HomepageBlog[]> {
   const rows = await getBlogs({ blog_status: "active", ...(cityId !== null ? { city_id: cityId } : {}) });
 
-  return rows.slice(0, HOMEPAGE_BLOG_LIMIT).map((blog) => ({
+  return rows.slice(0, limit).map((blog) => ({
     id: blog.id,
     title: blog.blog_title,
     excerpt: blog.meta_description?.trim() || null,
@@ -508,11 +509,11 @@ export type HomepageFaq = { id: number; question: string; answer: string };
  * as `HOMEPAGE_LIST_LIMIT`, and ordered exactly as `getGeneralFaqs()`
  * already returns them (`id` ascending) — no new sort invented here.
  */
-export async function getHomepageFaqs(): Promise<HomepageFaq[]> {
+export async function getHomepageFaqs(limit: number = HOMEPAGE_FAQ_LIMIT): Promise<HomepageFaq[]> {
   const rows = await getGeneralFaqs({ status: "active" });
 
   return rows
-    .slice(0, HOMEPAGE_FAQ_LIMIT)
+    .slice(0, limit)
     .map((faq) => ({
       id: faq.id,
       question: faq.question.trim(),

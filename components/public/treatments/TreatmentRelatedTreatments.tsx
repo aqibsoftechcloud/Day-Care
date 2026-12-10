@@ -10,7 +10,7 @@ import type { PublicTreatmentRelatedTreatment } from "@/lib/public/treatments";
 
 const INITIAL_LIMIT = 3;
 
-/** Real CMS-uploaded icon (`treatment.imageUrl`, same `speciality_logo` field the main treatment's own image uses) when set, else the generic `Syringe` fallback — same `imageFailed`/`onError` guard this codebase's other optional-image components already use, so a broken/missing URL never leaves a dead image box. Own component (not inline in the `.map()` below) so each card's load-failure state is independent. */
+/** Real CMS-uploaded icon (`treatment.imageUrl`, the `card_icon` field) when set, else the generic `Syringe` fallback — same `imageFailed`/`onError` guard this codebase's other optional-image components already use, so a broken/missing URL never leaves a dead image box. Own component (not inline in the `.map()` below) so each card's load-failure state is independent. */
 function RelatedTreatmentIcon({ treatment }: { treatment: PublicTreatmentRelatedTreatment }) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = Boolean(treatment.imageUrl) && !imageFailed;
@@ -23,6 +23,7 @@ function RelatedTreatmentIcon({ treatment }: { treatment: PublicTreatmentRelated
           alt=""
           fill
           sizes="96px"
+          unoptimized={(treatment.imageUrl as string).startsWith("https://")}
           className="object-contain"
           onError={() => setImageFailed(true)}
         />

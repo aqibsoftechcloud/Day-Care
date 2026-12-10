@@ -1,6 +1,8 @@
 import { getHomepageFaqs } from "@/lib/public/homepage";
 import { SectionHeader } from "@/components/public/shared/SectionHeader";
 import { FAQAccordion } from "./FAQAccordion";
+import { applyCityToken } from "@/lib/public/homepage-settings";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 
 /**
  * Server Component: fetches active General FAQs once and hands them, as
@@ -20,8 +22,13 @@ import { FAQAccordion } from "./FAQAccordion";
  * built yet" gap already flagged for every other homepage section, and
  * building it is out of this task's explicit scope.
  */
-export async function FAQSection() {
-  const faqs = await getHomepageFaqs();
+type FAQSectionProps = {
+  cityName?: string | null;
+  content: HomepageSectionOf<"faq">;
+};
+
+export async function FAQSection({ cityName = null, content }: FAQSectionProps) {
+  const faqs = await getHomepageFaqs(content.limit ?? undefined);
 
   if (faqs.length === 0) {
     return null;
@@ -30,10 +37,10 @@ export async function FAQSection() {
   return (
     <section aria-labelledby="faq-heading" className="mx-auto max-w-5xl px-4 py-16 text-center sm:px-6 sm:py-20 lg:px-8 lg:py-24">
       <SectionHeader
-        eyebrow="Frequently Asked Questions"
-        title="Everything You Need to Know"
+        eyebrow={applyCityToken(content.eyebrow, cityName)}
+        title={applyCityToken(content.title, cityName)}
         headingId="faq-heading"
-        description="Find answers to common questions about day care procedures, appointments and recovery."
+        description={applyCityToken(content.description, cityName) || undefined}
         align="center"
       />
 

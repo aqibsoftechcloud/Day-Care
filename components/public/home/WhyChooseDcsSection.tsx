@@ -1,76 +1,68 @@
 import { SectionHeader } from "@/components/public/shared/SectionHeader";
-import { getCachedPublicHomepageIconComponents } from "@/lib/public/homepage-icons";
+import { getCachedPublicHomepageIconComponents, getCachedRenderableIconsForValues } from "@/lib/public/homepage-icons";
+import { applyCityToken } from "@/lib/public/homepage-settings";
+import type { HomepageIconValue } from "@/types/homepage-icon-settings";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 import { HomepageIconGlyph } from "./HomepageIconGlyph";
 
 type WhyChooseDcsSectionProps = {
-  /** The already-resolved city id from the root resolver (`null` on the nationwide `/` homepage) — never re-derived here. Only used to resolve each card's CMS-configurable icon; the copy below stays identical on every homepage. */
+  /** The already-resolved city id from the root resolver (`null` on the nationwide `/` homepage) — never re-derived here. Used to resolve the built-in cards' icons from Homepage Icons (global + per-city overrides). */
   currentCityId: number | null;
+  cityName?: string | null;
+  /** Heading, description and the cards themselves come from Homepage Management. */
+  content: HomepageSectionOf<"why_choose">;
 };
 
 /**
- * Structural, non-quantified value points only — same reasoning as
- * `HospitalsSection.tsx`'s own `VALUE_POINTS`: there is no CMS source for
- * homepage-level "Why Choose Us" content (the `why_choose_us` section
- * type on Hospital/Speciality/Treatment is entity-scoped, not homepage-
- * scoped — confirmed during the Advanced Homepage Redesign audit), and
- * there is no stats/accreditation/success-rate column anywhere in this
- * schema to back a specific numeric claim. This is static interface
- * copy, not data standing in for data — no fabricated statistics, no
- * invented medical claims. Only each card's ICON is CMS-configurable
- * (see `lib/public/homepage-icons.ts`) — title/description/ordering stay
- * hardcoded exactly as before.
+ * Why Choose Us. The cards are CMS-managed (Admin → Homepage Management). A
+ * card with an `icon_key` is one of the four built-in cards and keeps reading
+ * its icon from the Homepage Icons module, so existing global and per-city
+ * icon overrides keep working; a card the admin added carries its own icon.
+ * Renders nothing when every card is disabled/removed.
  */
-const VALUE_PROPS = [
-  {
-    key: "why_verified_specialists" as const,
-    title: "Verified Specialists",
-    description: "Every doctor and hospital listed is reviewed and published through our own admin team, not scraped from elsewhere.",
-  },
-  {
-    key: "why_associated_hospitals" as const,
-    title: "Associated Hospitals",
-    description: "Care delivered through our network of associated hospitals, close to where you live.",
-  },
-  {
-    key: "why_transparent_process" as const,
-    title: "Transparent Process",
-    description: "Clear information about your speciality, treatment, and care team before you ever step in for a consultation.",
-  },
-  {
-    key: "why_patient_first_support" as const,
-    title: "Patient-First Support",
-    description: "Share your details once and our team follows up to help you take the next step, at no cost to you.",
-  },
-];
+export async function WhyChooseDcsSection({ currentCityId, cityName = null, content }: WhyChooseDcsSectionProps) {
+  const cards = content.cards.filter((card) => card.enabled);
 
-/** Why Choose DCS — static trust/value copy (see `VALUE_PROPS`'s own doc comment for why), CMS-configurable icons only. */
-export async function WhyChooseDcsSection({ currentCityId }: WhyChooseDcsSectionProps) {
-  const icons = await getCachedPublicHomepageIconComponents(currentCityId);
+  if (cards.length === 0) {
+    return null;
+  }
+
+  const ownIconValues = cards.flatMap((card) => (card.icon_key === null && card.icon ? [card.icon] : []));
+  const [icons, ownIcons] = await Promise.all([
+    getCachedPublicHomepageIconComponents(currentCityId),
+    ownIconValues.length > 0 ? getCachedRenderableIconsForValues(JSON.stringify(ownIconValues satisfies HomepageIconValue[])) : Promise.resolve([]),
+  ]);
+
+  let ownIconIndex = 0;
 
   return (
     <section aria-labelledby="why-dcs-heading" className="public-container py-16 sm:py-20 lg:py-24">
       <SectionHeader
-        eyebrow="Why Choose Us"
-        title="Why Choose Day Care Surgeries"
+        eyebrow={applyCityToken(content.eyebrow, cityName)}
+        title={applyCityToken(content.title, cityName)}
         headingId="why-dcs-heading"
-        description="A simpler way to find verified specialists and associated hospitals, built around your care."
+        description={applyCityToken(content.description, cityName) || undefined}
         align="center"
       />
 
       <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
-        {VALUE_PROPS.map(({ key, title, description }) => {
-          const icon = icons[key];
+        {cards.map((card) => {
+          const icon = card.icon_key !== null ? icons[card.icon_key] : card.icon ? ownIcons[ownIconIndex++] : undefined;
           return (
             <div
-              key={title}
+              key={card.id}
               className="flex flex-col gap-4 rounded-(--public-radius-card) border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-lg"
             >
-              <span className="flex size-12 items-center justify-center rounded-2xl border border-(--color-icon-border) bg-(--color-icon-background) text-(--color-icon-foreground)">
-                <HomepageIconGlyph icon={icon} className="size-6" />
-              </span>
+              {icon && (
+                <span className="flex size-12 items-center justify-center rounded-2xl border border-(--color-icon-border) bg-(--color-icon-background) text-(--color-icon-foreground)">
+                  <HomepageIconGlyph icon={icon} className="size-6" />
+                </span>
+              )}
               <div>
-                <h3 className="text-base font-bold text-slate-900">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">{description}</p>
+                <h3 className="text-base font-bold text-slate-900">{applyCityToken(card.title, cityName)}</h3>
+                {card.description && (
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500">{applyCityToken(card.description, cityName)}</p>
+                )}
               </div>
             </div>
           );

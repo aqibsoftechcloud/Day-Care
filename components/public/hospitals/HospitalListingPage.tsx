@@ -25,7 +25,7 @@ export function HospitalListingPage({ listing }: HospitalListingPageProps) {
       <PublicBreadcrumb className="mb-4" items={[{ label: "Home", href: "/" }, { label: "Hospitals" }]} />
       <h1 className="text-2xl font-black tracking-tight text-(--public-primary) sm:text-3xl">Our Hospitals</h1>
       <p className="mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
-        Browse trusted partner hospitals across Day Care Surgeries.
+        Browse trusted partner hospitals across MediyaHealth.
       </p>
 
       {items.length > 0 ? (

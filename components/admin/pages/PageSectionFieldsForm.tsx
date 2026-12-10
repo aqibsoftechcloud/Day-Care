@@ -11,6 +11,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { LoadingButton } from "@/components/admin/LoadingButton";
 import { RichTextEditor } from "@/components/admin/editor/RichTextEditor";
 import { SectionImageField, type SectionImageValue } from "./SectionImageField";
+import { HeroImageField, heroImageError, heroImageSubmitValue, initialHeroImageState, type HeroImageFieldState } from "@/components/admin/HeroImageField";
 import { uploadPageSectionImage } from "@/lib/api/page-sections";
 import {
   heroSectionContentSchema,
@@ -92,7 +93,8 @@ function SectionFormActions({ onCancel, onSave, saving }: { onCancel: () => void
 }
 
 function HeroFields({ initialContent, onSave, onCancel, saving }: FieldsProps<HeroSectionContent>) {
-  const [image, setImage] = useState<SectionImageValue>({ path: initialContent.image ?? null });
+  const [imageState, setImageState] = useState<HeroImageFieldState>(() => initialHeroImageState(initialContent.image));
+  const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const {
     register,
@@ -109,14 +111,27 @@ function HeroFields({ initialContent, onSave, onCancel, saving }: FieldsProps<He
   });
 
   const submit = handleSubmit(async (values) => {
-    let imagePath = image.path;
-    if (image.pendingFile) {
+    const problem = heroImageError(imageState, initialContent.image);
+    if (problem) {
+      setImageProblem(problem);
+      return;
+    }
+    setImageProblem(null);
+
+    // File (upload — sent through the section-image endpoint first), string (external URL), null (removed) or undefined (unchanged).
+    const chosen = heroImageSubmitValue(imageState, initialContent.image);
+    let imagePath: string | null = initialContent.image ?? null;
+    if (chosen instanceof File) {
       setUploading(true);
       try {
-        imagePath = (await uploadPageSectionImage(image.pendingFile)).path;
+        imagePath = (await uploadPageSectionImage(chosen)).path;
       } finally {
         setUploading(false);
       }
+    } else if (typeof chosen === "string") {
+      imagePath = chosen;
+    } else if (chosen === null) {
+      imagePath = null;
     }
     await onSave({ ...values, image: imagePath });
   });
@@ -139,7 +154,19 @@ function HeroFields({ initialContent, onSave, onCancel, saving }: FieldsProps<He
         <Input id="section-hero-subtitle" {...register("subtitle")} />
         <FieldError errors={[errors.subtitle]} />
       </Field>
-      <SectionImageField label="Image" value={image} onChange={setImage} disabled={busy} />
+      <HeroImageField
+        id="section-hero-image"
+        label="Hero Image"
+        description="Full-width background of this page's hero section."
+        current={initialContent.image}
+        state={imageState}
+        onChange={(next) => {
+          setImageState(next);
+          setImageProblem(null);
+        }}
+        error={imageProblem}
+        disabled={busy}
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field data-invalid={!!errors.cta_text || undefined}>
           <FieldLabel htmlFor="section-hero-cta-text">

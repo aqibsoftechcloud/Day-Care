@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: SpecialityPageProps): Promise
     title: detail.metaTitle?.trim() || detail.name,
     description: detail.metaDescription?.trim() || detail.shortDescription || undefined,
     canonicalPath: getSpecialityUrl(detail.citySeoUrl, specialitySeoUrl),
-    imageUrl: detail.imageUrl ?? undefined,
+    imageUrl: detail.heroImageUrl ?? undefined,
     keywords: detail.metaKeyword
       ? detail.metaKeyword.split(",").map((keyword) => keyword.trim()).filter(Boolean)
       : undefined,

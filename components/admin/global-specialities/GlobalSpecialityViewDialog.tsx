@@ -34,10 +34,33 @@ export function GlobalSpecialityViewDialog({ globalSpeciality, onClose }: Global
           heading: "Content",
           rows: [
             {
-              label: "Image",
-              value: globalSpeciality.image ? (
-                // eslint-disable-next-line @next/next/no-img-element -- small preview of the stored uploaded image.
-                <img src={globalSpeciality.image} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              label: "Hero / Banner Image",
+              value: globalSpeciality.hero_image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={globalSpeciality.hero_image} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+              ) : (
+                "—"
+              ),
+            },
+            {
+              label: "Content Images",
+              value:
+                globalSpeciality.content_images.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {globalSpeciality.content_images.map((src) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                      <img key={src} src={src} alt="" className="max-h-16 rounded-md border border-border object-contain" />
+                    ))}
+                  </div>
+                ) : (
+                  "—"
+                ),
+            },
+            {
+              label: "Icon",
+              value: globalSpeciality.card_icon ? (
+                // eslint-disable-next-line @next/next/no-img-element -- small preview of a stored / external image.
+                <img src={globalSpeciality.card_icon} alt="" className="size-12 rounded-md border border-border object-contain" />
               ) : (
                 "—"
               ),

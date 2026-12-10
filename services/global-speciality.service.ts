@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { sanitizeHtmlFields } from "@/lib/sanitize-html.server";
 import { storageProvider } from "@/lib/storage";
+import { parseContentImages } from "@/lib/entity-images";
+import { deleteUploadIfUnreferenced } from "@/lib/storage/referenced-images";
+import { storeImageInput, type ImageOrUrlInput } from "@/lib/storage/image-input";
+
 import type { UploadInput } from "@/lib/storage";
 import type {
   CreateGlobalSpecialityInput,
@@ -34,7 +38,8 @@ const globalSpecialitySelect = {
   seo_url: true,
   short_description: true,
   description: true,
-  image: true,
+  hero_image: true,
+  content_images: true,
   card_icon: true,
   meta_title: true,
   meta_description: true,
@@ -52,6 +57,11 @@ async function ensureSeoUrlNotTakenByGlobalTreatment(seoUrl: string) {
   }
 }
 
+/** Normalises the stored `content_images` JSON to a clean string[] on every row that leaves this service. */
+function withContentImages<R extends { content_images: unknown }>(row: R): Omit<R, "content_images"> & { content_images: string[] } {
+  return { ...row, content_images: parseContentImages(row.content_images) };
+}
+
 export async function getGlobalSpecialities(filter?: ListGlobalSpecialitiesQuery) {
   const rows = await prisma.global_specialities.findMany({
     where: {
@@ -63,7 +73,7 @@ export async function getGlobalSpecialities(filter?: ListGlobalSpecialitiesQuery
 
   return rows.map((row) => {
     const { _count, ...rest } = row;
-    return { ...rest, linkedCityCount: _count.specialities };
+    return { ...withContentImages(rest), linkedCityCount: _count.specialities };
   });
 }
 
@@ -87,7 +97,7 @@ export async function getGlobalSpecialitiesPage(options: { page: number; pageSiz
     prisma.global_specialities.count({ where }),
   ]);
 
-  return { items: rows, total };
+  return { items: rows.map(withContentImages), total };
 }
 
 export async function getGlobalSpecialityById(id: number) {
@@ -101,7 +111,7 @@ export async function getGlobalSpecialityById(id: number) {
   }
 
   const { _count, ...rest } = row;
-  return { ...rest, linkedCityCount: _count.specialities };
+  return { ...withContentImages(rest), linkedCityCount: _count.specialities };
 }
 
 /** Public lookup by `seo_url` — reads ONLY `global_specialities`, never through any city `specialities` row. See `getGlobalTreatmentBySeoUrl`'s identical doc comment. */
@@ -111,31 +121,32 @@ export async function getGlobalSpecialityBySeoUrl(seoUrl: string) {
     select: globalSpecialitySelect,
   });
 
-  return row ?? null;
+  return row ? withContentImages(row) : null;
 }
 
 export async function createGlobalSpeciality(
   input: CreateGlobalSpecialityInput,
-  image?: GlobalSpecialityImageInput,
-  cardIcon?: GlobalSpecialityImageInput
+  image?: ImageOrUrlInput,
+  cardIcon?: ImageOrUrlInput
 ) {
   const data = sanitizeHtmlFields(input, ["description"]);
   await ensureSeoUrlNotTakenByGlobalTreatment(data.seo_url);
 
-  const imagePath = image ? await storageProvider.upload(image, GLOBAL_SPECIALITY_UPLOAD_FOLDER) : null;
+  const imagePath = image ? await storeImageInput(image, GLOBAL_SPECIALITY_UPLOAD_FOLDER) : null;
 
   const cardIconPath = cardIcon
-    ? await storageProvider.upload(cardIcon, GLOBAL_SPECIALITY_UPLOAD_FOLDER).catch(async (error) => {
+    ? await storeImageInput(cardIcon, GLOBAL_SPECIALITY_UPLOAD_FOLDER).catch(async (error) => {
         if (imagePath) await storageProvider.delete(imagePath).catch(() => undefined);
         throw error;
       })
     : null;
 
   try {
-    return await prisma.global_specialities.create({
-      data: { ...data, image: imagePath, card_icon: cardIconPath },
+    const created = await prisma.global_specialities.create({
+      data: { ...data, hero_image: imagePath, card_icon: cardIconPath },
       select: globalSpecialitySelect,
     });
+    return withContentImages(created);
   } catch (error) {
     for (const path of [imagePath, cardIconPath]) {
       if (path) await storageProvider.delete(path).catch(() => undefined);
@@ -147,8 +158,8 @@ export async function createGlobalSpeciality(
 export async function updateGlobalSpeciality(
   id: number,
   input: UpdateGlobalSpecialityInput,
-  image?: GlobalSpecialityImageInput | null,
-  cardIcon?: GlobalSpecialityImageInput | null
+  image?: ImageOrUrlInput | null,
+  cardIcon?: ImageOrUrlInput | null
 ) {
   const data = sanitizeHtmlFields(input, ["description"]);
   const current = await prisma.global_specialities.findUnique({ where: { id } });
@@ -166,7 +177,7 @@ export async function updateGlobalSpeciality(
   if (image === null) {
     newImagePath = null;
   } else if (image) {
-    newImagePath = await storageProvider.upload(image, GLOBAL_SPECIALITY_UPLOAD_FOLDER);
+    newImagePath = await storeImageInput(image, GLOBAL_SPECIALITY_UPLOAD_FOLDER);
   }
 
   // card_icon is this speciality's OWN column - independent of the hero image above.
@@ -176,7 +187,7 @@ export async function updateGlobalSpeciality(
     newCardIconPath = null;
   } else if (cardIcon) {
     try {
-      newCardIconPath = await storageProvider.upload(cardIcon, GLOBAL_SPECIALITY_UPLOAD_FOLDER);
+      newCardIconPath = await storeImageInput(cardIcon, GLOBAL_SPECIALITY_UPLOAD_FOLDER);
     } catch (error) {
       if (newImagePath) await storageProvider.delete(newImagePath).catch(() => undefined);
       throw error;
@@ -188,26 +199,24 @@ export async function updateGlobalSpeciality(
       where: { id },
       data: {
         ...data,
-        ...(newImagePath !== undefined ? { image: newImagePath } : {}),
+        ...(newImagePath !== undefined ? { hero_image: newImagePath } : {}),
         ...(newCardIconPath !== undefined ? { card_icon: newCardIconPath } : {}),
         updated_at: new Date(),
       },
       select: globalSpecialitySelect,
     });
 
-    if (newImagePath !== undefined && current.image) {
-      await storageProvider.delete(current.image).catch((error) => {
-        console.error("Failed to delete old global speciality image:", error);
-      });
+    // Files are removed only when no image field (hero, content, icon, or the legacy column) still uses them.
+    if (newImagePath !== undefined) await deleteUploadIfUnreferenced(current.hero_image);
+    if (newCardIconPath !== undefined) await deleteUploadIfUnreferenced(current.card_icon);
+    if (data.content_images !== undefined) {
+      const kept = new Set(data.content_images);
+      for (const old of parseContentImages(current.content_images)) {
+        if (!kept.has(old)) await deleteUploadIfUnreferenced(old);
+      }
     }
 
-    if (newCardIconPath !== undefined && current.card_icon) {
-      await storageProvider.delete(current.card_icon).catch((error) => {
-        console.error("Failed to delete old global speciality card icon:", error);
-      });
-    }
-
-    return row;
+    return withContentImages(row);
   } catch (error) {
     for (const path of [newImagePath, newCardIconPath]) {
       if (path) {

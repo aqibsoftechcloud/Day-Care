@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { contentImagesSchema } from "@/validators/content-images.validator";
+import { hospitalIdsSchema } from "@/validators/hospital-ids.validator";
 
 export const specialityStatusSchema = z.enum(["active", "inactive"]);
 
@@ -42,7 +44,11 @@ export const createSpecialitySchema = z.object({
   meta_keyword: z.string().trim().max(500).nullable().optional(),
   city_id: z.coerce.number().int().positive(),
   location_id: nullableIdFromFormSchema,
+  // Legacy single hospital (kept for backward compatibility; maps to `hospital_ids: [id]`, null/"" to `[]`).
   hospital_id: nullableIdFromFormSchema,
+  // The hospitals this speciality is offered at (many-to-many). Wins over `hospital_id` when both are sent; each must
+  // belong to `city_id` (checked in the service).
+  hospital_ids: hospitalIdsSchema.optional(),
   // speciality_logo is deliberately excluded here — it's an uploaded
   // image now, validated separately in services/speciality.service.ts
   // against the actual file metadata, which Zod never sees.
@@ -60,6 +66,8 @@ export const createSpecialitySchema = z.object({
   // auto-matched/auto-selected — an explicit admin choice only.
   global_speciality_id: nullableIdFromFormSchema,
   keywords_for_doctors: z.string().trim().max(500).nullable().optional(),
+  // Ordered images shown inside the page content (JSON list; independent of the hero and icon images).
+  content_images: contentImagesSchema.optional(),
   status: specialityStatusSchema.optional(),
   // multipart/form-data has no native boolean type — values arrive as the
   // strings "true"/"false". A plain z.coerce.boolean() would be a footgun

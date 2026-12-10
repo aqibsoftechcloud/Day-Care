@@ -46,7 +46,7 @@ export function DoctorListingPage({ listing, filterOptions, search, cityId, doct
         Find the Right Doctor for Your Care
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
-        Browse experienced doctors and specialists across every Day Care Surgeries location — search by name, or
+        Browse experienced doctors and specialists across every MediyaHealth location — search by name, or
         narrow the list by city or speciality.
       </p>
 

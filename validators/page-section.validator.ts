@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { toHeroImageSrc } from "@/lib/hero-image";
 import { isSafeUrl } from "@/lib/rich-text";
 
 export const pageSectionTypeSchema = z.enum(["hero", "about", "features", "content", "cta", "hospital_listing"]);
@@ -27,7 +28,14 @@ export const heroSectionContentSchema = z.object({
   subtitle: z.string().trim().max(500).nullable().optional(),
   // Local `/uploads/...` path only — set by the section-image upload
   // endpoint, never a free-text external URL (see page-section.service.ts).
-  image: z.string().trim().max(500).nullable().optional(),
+  // An upload path (set by the section-image upload) or an external https URL — validated like every other hero image.
+  image: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .refine((value) => !value || toHeroImageSrc(value) !== null, { message: "Enter a valid https:// image URL or upload an image" }),
   cta_text: z.string().trim().max(100).nullable().optional(),
   cta_url: safeUrlSchema.nullable().optional(),
 });

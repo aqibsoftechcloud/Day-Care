@@ -29,7 +29,7 @@ export async function generateMetadata({ searchParams }: HospitalsPageProps): Pr
 
   const metadata = buildPublicMetadata({
     title: page > 1 ? `Hospitals — Page ${page}` : "Our Hospitals",
-    description: "Browse trusted partner hospitals across Day Care Surgeries.",
+    description: "Browse trusted partner hospitals across MediyaHealth.",
     canonicalPath: page > 1 ? `${getHospitalsNationwideUrl()}?page=${page}` : getHospitalsNationwideUrl(),
   });
 

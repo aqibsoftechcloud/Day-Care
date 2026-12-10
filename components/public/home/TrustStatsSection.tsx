@@ -1,10 +1,13 @@
 import { getHomepageTrustStats } from "@/lib/public/homepage";
 import { getCachedPublicHomepageIconComponents } from "@/lib/public/homepage-icons";
 import { HomepageIconGlyph } from "./HomepageIconGlyph";
+import type { HomepageSectionOf, HomepageStatsMetricKey } from "@/types/homepage-settings";
 
 type TrustStatsSectionProps = {
   /** The already-resolved city id from the root resolver (`null` on the nationwide `/` homepage) — never re-derived here. */
   currentCityId: number | null;
+  /** Which of the four metrics Homepage Management has switched on. */
+  content: HomepageSectionOf<"stats">;
 };
 
 /**
@@ -21,7 +24,7 @@ type TrustStatsSectionProps = {
  * — global default, overridable per city) rather than hardcoded; counts,
  * labels, ordering, and links are entirely unaffected.
  */
-export async function TrustStatsSection({ currentCityId }: TrustStatsSectionProps) {
+export async function TrustStatsSection({ currentCityId, content }: TrustStatsSectionProps) {
   const [stats, icons] = await Promise.all([
     getHomepageTrustStats(currentCityId),
     getCachedPublicHomepageIconComponents(currentCityId),
@@ -32,14 +35,14 @@ export async function TrustStatsSection({ currentCityId }: TrustStatsSectionProp
     { key: "treatments", label: stats.treatmentsCount === 1 ? "Treatment" : "Treatments", value: stats.treatmentsCount, icon: icons.hero_treatments },
     { key: "doctors", label: stats.doctorsCount === 1 ? "Doctor" : "Doctors", value: stats.doctorsCount, icon: icons.hero_doctors },
     { key: "hospitals", label: stats.hospitalsCount === 1 ? "Hospital" : "Hospitals", value: stats.hospitalsCount, icon: icons.hero_hospitals },
-  ].filter((tile) => tile.value > 0);
+  ].filter((tile) => tile.value > 0 && content.metrics[tile.key as HomepageStatsMetricKey]);
 
   if (tiles.length === 0) {
     return null;
   }
 
   return (
-    <section aria-label="Day Care Surgeries at a glance" className="border-b border-slate-200 bg-white">
+    <section aria-label="MediyaHealth at a glance" className="border-b border-slate-200 bg-white">
       <div className="public-container py-6 sm:py-8">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
           {tiles.map(({ key, label, value, icon }) => (

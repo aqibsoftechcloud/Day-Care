@@ -71,7 +71,7 @@ export default function AdminLoginPage() {
             <ShieldPlus className="size-6" aria-hidden="true" />
           </div>
           <h1 className="text-xl font-semibold text-foreground">
-            Day Care Surgeries
+            MediyaHealth
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">CMS Admin Sign In</p>
         </div>

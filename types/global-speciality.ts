@@ -9,7 +9,10 @@ export type GlobalSpeciality = {
   seo_url: string;
   short_description: string | null;
   description: string | null;
-  image: string | null;
+  /** Hero / banner image (the page banner) — independent of `content_images` and `card_icon`. */
+  hero_image: string | null;
+  /** Ordered images shown inside the page content — never the banner or the icon. */
+  content_images: string[];
   card_icon: string | null;
   meta_title: string | null;
   meta_description: string | null;
@@ -25,6 +28,7 @@ export type ListGlobalSpecialitiesFilter = {
 };
 
 export type CreateGlobalSpecialityInput = {
+  content_images?: string[];
   speciality_name: string;
   speciality_title?: string | null;
   seo_url: string;

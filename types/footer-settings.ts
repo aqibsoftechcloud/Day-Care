@@ -74,17 +74,17 @@ export const MAX_FOOTER_LINKS_PER_COLUMN = 20;
 
 /** The original, previously hardcoded footer — used when nothing has been saved yet, so the site looks identical until an admin changes something. */
 export const DEFAULT_FOOTER_SETTINGS: FooterSettings = {
-  brand_primary: "DAY CARE",
-  brand_accent: "SURGERIES",
+  brand_primary: "MEDIYAHEALTH",
+  brand_accent: "",
   logo: null,
   description:
-    "Day Care Surgeries connects patients with trusted, associated hospitals and specialists for safe, affordable same-day surgical care, closer to home.",
+    "MediyaHealth connects patients with trusted, associated hospitals and specialists for safe, affordable same-day surgical care, closer to home.",
   cta_enabled: true,
   cta_heading: "Ready to take the next step?",
   cta_description: "Book a free consultation and our care team will call you back to confirm your appointment.",
   cta_button_label: "Book an Appointment",
   cta_button_url: "",
-  copyright_text: "© {year} Day Care Surgeries. All rights reserved.",
+  copyright_text: "© {year} MediyaHealth. All rights reserved.",
   columns: [
     {
       title: "Explore",

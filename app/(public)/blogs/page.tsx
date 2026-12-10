@@ -28,7 +28,7 @@ export async function generateMetadata({ searchParams }: BlogsPageProps): Promis
 
   return buildPublicMetadata({
     title: page > 1 ? `Blogs — Page ${page}` : "Blogs",
-    description: "Medical insights and health information from Day Care Surgeries.",
+    description: "Medical insights and health information from MediyaHealth.",
     canonicalPath: getBlogsUrl(),
   });
 }

@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { appendHeroImage, type HeroImageInput } from "./hero-image";
 import type {
   CreateSpecialityInput,
   ListSpecialitiesFilter,
@@ -48,8 +49,8 @@ export function getSpeciality(id: number) {
  */
 function toSpecialityFormData(
   data: CreateSpecialityInput | UpdateSpecialityInput,
-  image?: File | null,
-  cardIcon?: File | null
+  image?: HeroImageInput,
+  cardIcon?: HeroImageInput
 ): FormData {
   const formData = new FormData();
   if (data.speciality_name !== undefined) formData.append("speciality_name", data.speciality_name);
@@ -65,6 +66,7 @@ function toSpecialityFormData(
   if (data.hospital_id !== undefined) {
     formData.append("hospital_id", data.hospital_id === null ? "" : String(data.hospital_id));
   }
+  if (data.hospital_ids !== undefined) formData.append("hospital_ids", JSON.stringify(data.hospital_ids));
   if (data.short_description) formData.append("short_description", data.short_description);
   if (data.parent_speciality_id !== undefined) {
     formData.append("parent_speciality_id", data.parent_speciality_id === null ? "" : String(data.parent_speciality_id));
@@ -81,22 +83,14 @@ function toSpecialityFormData(
     formData.append("ai_content_generator", String(data.ai_content_generator));
   }
   if (data.description) formData.append("description", data.description);
-  if (image) {
-    formData.append("speciality_logo", image);
-  } else if (image === null) {
-    // Explicit clear sentinel the controller's resolveImageInput() checks for.
-    formData.append("speciality_logo", "");
-  }
+  if (data.content_images !== undefined) formData.append("content_images", JSON.stringify(data.content_images));
+  appendHeroImage(formData, "hero_image", image);
 
-  if (cardIcon) {
-    formData.append("card_icon", cardIcon);
-  } else if (cardIcon === null) {
-    formData.append("card_icon", "");
-  }
+  appendHeroImage(formData, "card_icon", cardIcon);
   return formData;
 }
 
-export function createSpeciality(data: CreateSpecialityInput, image?: File | null, cardIcon?: File | null) {
+export function createSpeciality(data: CreateSpecialityInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<SpecialityResponse>("/api/specialities", {
     method: "POST",
     body: toSpecialityFormData(data, image, cardIcon),
@@ -104,7 +98,7 @@ export function createSpeciality(data: CreateSpecialityInput, image?: File | nul
 }
 
 /** Logo is optional on update — omit it to keep the existing stored logo, or pass `null` to remove it entirely. */
-export function updateSpeciality(id: number, data: UpdateSpecialityInput, image?: File | null, cardIcon?: File | null) {
+export function updateSpeciality(id: number, data: UpdateSpecialityInput, image?: HeroImageInput, cardIcon?: HeroImageInput) {
   return apiFetch<SpecialityResponse>(`/api/specialities/${id}`, {
     method: "PUT",
     body: toSpecialityFormData(data, image, cardIcon),

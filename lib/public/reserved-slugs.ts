@@ -43,6 +43,8 @@ const RESERVED_ROOT_SLUGS = new Set<string>([
   // Permanently reserved non-public namespaces.
   "api",
   "dcs-panel",
+  // Admin-only homepage draft preview (app/(public)/preview/home).
+  "preview",
 
   // Framework/infra paths that would otherwise collide with a
   // dynamically-resolved root slug.

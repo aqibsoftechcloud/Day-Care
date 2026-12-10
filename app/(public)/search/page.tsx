@@ -27,7 +27,7 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   return {
     ...buildPublicMetadata({
       title: query ? `Search results for “${query}”` : "Search",
-      description: "Search doctors, treatments, specialities and hospitals at Day Care Surgeries.",
+      description: "Search doctors, treatments, specialities and hospitals at MediyaHealth.",
       canonicalPath: "/search",
     }),
     robots: { index: false, follow: true },

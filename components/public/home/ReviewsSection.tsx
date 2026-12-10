@@ -1,5 +1,7 @@
 import { getHomepageReviews } from "@/lib/public/homepage";
 import { ReviewsCarousel } from "./ReviewsCarousel";
+import { applyCityToken } from "@/lib/public/homepage-settings";
+import type { HomepageSectionOf } from "@/types/homepage-settings";
 
 /**
  * Server Component: fetches the active patient Testimonials once and
@@ -22,8 +24,13 @@ import { ReviewsCarousel } from "./ReviewsCarousel";
  * showcase" treatment for this section only, not a change to the
  * site-wide design system established for the rest of the homepage.
  */
-export async function ReviewsSection() {
-  const reviews = await getHomepageReviews();
+type ReviewsSectionProps = {
+  cityName?: string | null;
+  content: HomepageSectionOf<"testimonials">;
+};
+
+export async function ReviewsSection({ cityName = null, content }: ReviewsSectionProps) {
+  const reviews = await getHomepageReviews(content.limit ?? undefined);
 
   if (reviews.length === 0) {
     return null;
@@ -34,9 +41,9 @@ export async function ReviewsSection() {
       <div className="public-container py-16 sm:py-20 lg:py-24">
         <div className="text-center">
           <h2 id="reviews-heading" className="text-3xl font-medium tracking-tight text-slate-700 sm:text-4xl">
-            What our patients have to say
+            {applyCityToken(content.title, cityName)}
           </h2>
-          <p className="mt-2 text-sm font-semibold text-rose-500">#gratitude</p>
+          {content.tag && <p className="mt-2 text-sm font-semibold text-rose-500">{content.tag}</p>}
         </div>
 
         <div className="mt-12 sm:mt-16">
